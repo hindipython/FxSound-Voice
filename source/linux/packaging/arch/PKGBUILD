@@ -1,0 +1,18 @@
+# FxSound for Linux - Arch Linux package. Build: makepkg -si
+pkgname=fxsound-linux
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="FxSound audio enhancer for Linux (PipeWire)"
+arch=(x86_64)
+url="https://github.com/OWNER/REPO"  # shortcut: set to the published repo before the first release
+license=(AGPL-3.0-or-later)
+depends=(pipewire wireplumber python python-gobject gtk3 gcc-libs)
+optdepends=('libayatana-appindicator: tray icon')
+makedepends=(cmake git)
+install=fxsound-linux.install
+source=("git+$url.git#tag=linux-v$pkgver")
+sha256sums=(SKIP)
+
+package() {
+  "$srcdir/${url##*/}/linux/packaging/build-pkg.sh" stage "$pkgdir"
+}

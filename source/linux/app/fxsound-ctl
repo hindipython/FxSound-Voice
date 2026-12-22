@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""fxsound-ctl: command line control for FxSound on Linux. AGPL-3.0."""
+import argparse
+import math
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fxsound import core  # noqa: E402
+
+
+def fail(msg):
+    print(msg, file=sys.stderr)
+    return 1
+
+
+def applied(ok):
+    return 0 if ok else fail("saved; not applied: fxsound_sink is not running")
+
+
+def number(text):
+    v = float(text)
+    if not math.isfinite(v):  # nan passes min/max and would be saved
+        raise ValueError(text)
+    return v
+
+
+def find_preset(name):
+    return next((p for n, p in core.list_presets() if n.lower() == name.lower()), None)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="fxsound-ctl", description="Control FxSound for Linux")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status")
+    sub.add_parser("on")
+    sub.add_parser("off")
+    p = sub.add_parser("set", help="set a parameter: " + " ".join(core.PARAMS[:7]) + " (0..1), front, back (dB, -24..12), eqN (dB), eqfN (Hz)")
+    p.add_argument("param", choices=core.PARAMS, metavar="param")
+    p.add_argument("value", type=number)
+    p = sub.add_parser("eq")
+    p.add_argument("band", type=int, choices=range(1, core.EQ_BANDS + 1), metavar="band")
+    p.add_argument("db", type=number)
+    p = sub.add_parser("preset")
+    p.add_argument("action", choices=("list", "load", "save"))
+    p.add_argument("name", nargs="?")
+    p = sub.add_parser("output")
+    p.add_argument("action", choices=("list", "set", "default"))
+    p.add_argument("name", nargs="?")
+    sub.add_parser("restore", help="apply saved state, waiting up to 5 s for the node")
+    p = sub.add_parser("default", help="make FxSound the default output (on) or restore the previous one (off)")
+    p.add_argument("action", choices=("on", "off"))
+    a = ap.parse_args(argv)
+
+    if a.cmd in ("preset", "output") and a.action in ("load", "save", "set") and not a.name:
+        return fail("%s %s: name required" % (a.cmd, a.action))
+    st = core.load_state()
+
+    if a.cmd == "status":
+        s = core.status()
+        print("running:   %s%s" % (s["running"], " (node %s)" % s["node_id"] if s["running"] else ""))
+        print("default:   %s" % s["default_sink_is_fx"])
+        if s["loop"]:
+            print("WARNING:   no sound: another app (EasyEffects?) feeds fxsound_output back into fxsound_sink.\n"
+                  "           Close it, or exclude fxsound_output in it and run: fxsound-ctl output default")
+        print("power:     %s" % ("on" if st["power"] else "off"))
+        print("preset:    %s" % st["preset"])
+        print("output:    %s" % (st["output"] or "default"))
+        for e in core.EFFECTS:
+            print("%-10s %.2f" % (e + ":", st["effects"][e]))
+        for k in core.LEVELS:
+            print("%-10s %+g dB" % (k + ":", st["levels"][k]))
+        print("eq:        " + "  ".join("%g:%+g" % (b["freq"], b["gain"]) for b in st["eq"]))
+        return 0
+    if a.cmd in ("on", "off", "set", "eq"):
+        name, value = ("power", float(a.cmd == "on")) if a.cmd in ("on", "off") else \
+            (a.param, a.value) if a.cmd == "set" else ("eq%d" % a.band, a.db)
+        with core.edit_state() as st:
+            if name == "power":
+                st["power"] = value >= 0.5
+            elif name in core.EFFECTS:
+                st["effects"][name] = min(max(value, 0.0), 1.0)
+            elif name in core.LEVELS:
+                st["levels"][name] = min(max(value, -24.0), 12.0)
+            elif name.startswith("eqf"):
+                st["eq"][int(name[3:]) - 1]["freq"] = min(max(value, 20.0), 20000.0)
+            else:
+                st["eq"][int(name[2:]) - 1]["gain"] = min(max(value, -12.0), 12.0)
+            if name != "power":
+                st["preset"] = None  # edited: no longer the named preset
+        return applied(core.set_param(name, value))
+    if a.cmd == "preset":
+        if a.action == "list":
+            for n, path in core.list_presets():
+                print("%s\t%s" % (n, path))
+            return 0
+        if a.action == "save":
+            with core.edit_state() as st:
+                print(core.save_preset(a.name, st))
+                st["preset"] = " ".join(a.name.split())
+            return 0
+        path = find_preset(a.name)
+        p = core.load_preset(path) if path else {}
+        if not p:
+            return fail("preset not found or unreadable: %s" % a.name)
+        with core.edit_state() as st:
+            st.update(p)
+        return applied(core.apply(st))
+    if a.cmd == "output":
+        if a.action == "list":
+            for n, d in core.outputs():
+                print("%s\t%s" % (n, d))
+            return 0
+        with core.edit_state() as st:
+            st["output"] = a.name if a.action == "set" else None
+        return 0 if core.set_output(st["output"]) else fail("saved; not applied: fxsound_output not found")
+    if a.cmd == "restore":
+        deadline = time.monotonic() + 5
+        while not core.status()["running"]:
+            if time.monotonic() > deadline:
+                return fail("fxsound_sink did not appear within 5 s")
+            time.sleep(0.25)
+        st = core.load_state()  # it may have changed while we waited
+        ok = core.apply(st)
+        if st["output"] and not core.set_output(st["output"]):
+            print("output %s not set" % st["output"], file=sys.stderr)
+        return 0 if ok else fail("apply failed")
+    if a.cmd == "default":
+        return 0 if core.make_default(a.action == "on") else fail("default %s failed" % a.action)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

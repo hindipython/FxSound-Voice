@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=FxSound
+Comment=Звуковые эффекты и эквалайзер для PipeWire
+Exec=fxsound-gui
+Icon=fxsound
+Terminal=false
+Categories=AudioVideo;Audio;
+StartupWMClass=fxsound-gui

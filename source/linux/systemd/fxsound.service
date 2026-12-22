@@ -1,0 +1,18 @@
+# FxSound for Linux - effects host (filter-chain in its own pipewire process). AGPL-3.0.
+[Unit]
+Description=FxSound audio effects (PipeWire filter-chain)
+After=pipewire.service
+BindsTo=pipewire.service
+
+[Service]
+Type=simple
+Environment=LADSPA_PATH=%h/.local/lib/ladspa
+ExecStart=/usr/bin/pipewire -c %h/.config/fxsound/fxsound.conf
+# "-": a failing ctl must not take the effects down.
+ExecStartPost=-%h/.local/bin/fxsound-ctl restore
+Restart=on-failure
+RestartSec=1
+
+[Install]
+# Started again whenever pipewire.service (re)starts.
+WantedBy=pipewire.service

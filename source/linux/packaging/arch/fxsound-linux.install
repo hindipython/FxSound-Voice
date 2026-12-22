@@ -1,0 +1,2 @@
+post_install() { systemctl --global enable fxsound.service >/dev/null 2>&1 || true; }
+pre_remove() { systemctl --global disable fxsound.service >/dev/null 2>&1 || true; }
