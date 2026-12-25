@@ -5,7 +5,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 R="$HERE/../source"
-VERSION="14"
+VERSION="1.0.1"
 TOOLS="${TOOLS:-$HOME/.cache/fxsound-mingw}"
 W="$TOOLS/build"; J="$TOOLS/juce/JUCE"; T="$TOOLS/llvm/bin/x86_64-w64-mingw32"
 mkdir -p "$TOOLS"

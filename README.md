@@ -1,4 +1,4 @@
-# FxSound Voice 1.1 beta
+# FxSound Voice 1.0.1
 
 **English** | [Русский](README.ru.md)
 
@@ -23,7 +23,7 @@ To our ears it sounds better than before, especially on old TVs.
 - **Bug fixes:** a loud click when switching presets, sound lost after a crash, lost settings and more.
 - **Linux version** (PipeWire), which did not exist before.
 
-## New in 1.1 beta
+## New in 1.0.1
 
 - Voice is now applied last, so other effects no longer distort the lifted words. The sound stays clean at higher settings.
 - Raising Voice no longer pulls music and effects down by 6 dB.
@@ -36,12 +36,12 @@ To our ears it sounds better than before, especially on old TVs.
 
 The files are in [downloads](downloads).
 
-**Windows 10 and 11, 64-bit:** run `FxSound-Voice-14.exe`, it installs everything by itself. The driver is included, the regular FxSound is not needed. If the driver is not installed yet, Windows asks for permission once: click Yes. The file is not signed, so Windows may warn about an unknown publisher. The app icon first hides under the "^" arrow near the clock. The app speaks English, but installer messages are only in Russian for now.
+**Windows 10 and 11, 64-bit:** run `FxSound-Voice-1.0.1.exe`, it installs everything by itself. The driver is included, the regular FxSound is not needed. If the driver is not installed yet, Windows asks for permission once: click Yes. The file is not signed, so Windows may warn about an unknown publisher. The app icon first hides under the "^" arrow near the clock. The app speaks English, but installer messages are only in Russian for now.
 
 **Linux (Debian 13, Ubuntu 24.04, Mint 22, Kali and newer):**
 
 ```bash
-sudo apt install ./FxSound-Voice-14-amd64.deb
+sudo apt install ./FxSound-Voice-1.0.1-amd64.deb
 systemctl --user start fxsound
 ```
 
@@ -54,7 +54,7 @@ Then open FxSound from the menu. It becomes the default output by itself.
 - Music in the center of the sound gets louder together with the voice.
 - In very loud scenes Voice adds less, because there is no headroom left.
 - The sound stops for about half a second when you switch speakers or headphones.
-- Version 1.1 was tested on Kali Linux and, for Windows, only in Wine. Version 1.0 also ran on one Windows 10 computer. Other systems may behave differently.
+- Version 1.0.1 was tested on Kali Linux and, for Windows, only in Wine. Version 1.0 beta also ran on one Windows 10 computer. Other systems may behave differently.
 
 Found a bug on Windows? Attach `%APPDATA%\FxSound\fxsound.log`.
 
