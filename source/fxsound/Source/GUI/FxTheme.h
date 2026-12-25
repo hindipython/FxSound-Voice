@@ -41,10 +41,8 @@ class FxTheme : public LookAndFeel_V4
 public:
     static constexpr int WINDOW_CORNER_RADIUS = 21;
 	static constexpr int TITLE_BAR_HEIGHT = 57;
-	static constexpr int SLIDER_THUMB_RADIUS = 8;
+	static constexpr int SLIDER_THUMB_RADIUS = 12;
     static constexpr int ROTARY_SLIDER_THUMB_RADIUS = 5;
-	static constexpr int COMBOBOX_BUTTON_SIZE = 18;
-	static constexpr int COMBOBOX_BUTTON_MARGIN = 6;
 
 	FxTheme();
 	~FxTheme() = default;
@@ -65,12 +63,12 @@ public:
                             float sliderPosProportional, float rotaryStartAngle,
                             float rotaryEndAngle, Slider&) override;
 	int getSliderThumbRadius(Slider& slider) override;
-	Slider::SliderLayout getSliderLayout(Slider& slider);
+	void drawButtonBackground(Graphics& g, Button& button, const Colour& colour, bool highlighted, bool down) override;
 
-	void drawPopupMenuItem(Graphics& g, const juce::Rectangle<int>& area, bool is_separator, bool is_active,
-						   bool is_highlighted, bool is_ticked, bool has_submenu, const String& text,
-						   const String& shortcut_key_text, const Drawable* icon, const Colour* text_colour) override;
 	Font getPopupMenuFont() override;
+	Font getAlertWindowTitleFont() override { return getWindowFont(); }
+	Font getAlertWindowMessageFont() override { return getWindowFont(); }
+	Font getAlertWindowFont() override { return getWindowFont(); }
 	void preparePopupMenuWindow(Component& new_window) override;
 
 	Font getTextButtonFont(TextButton&, int button_height) override;
@@ -84,6 +82,7 @@ public:
 
     void loadFont(String language);
 	Font getNormalFont();
+	Font getWindowFont();
 	Font getSmallFont();
 	Font getTitleFont();
     Typeface::Ptr getDefaultTypeface();

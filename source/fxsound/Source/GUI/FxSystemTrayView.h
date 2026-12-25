@@ -40,13 +40,6 @@ public:
 	Point<int> getSystemTrayWindowPosition(int width, int height);
 
 private:
-	static constexpr int MENU_ID_OPEN = 1;
-	static constexpr int MENU_ID_POWER = 2;
-	static constexpr int MENU_ID_SETTINGS = 3;
-    static constexpr int MENU_ID_DONATE = 4;
-	static constexpr int MENU_ID_EXIT = 5;
-	static constexpr int PRESET_MENU_ID_START = 101;
-	static constexpr int OUTPUT_MENU_ID_START = 201;
 	static constexpr int WMAPP_FXTRAYICON = WM_APP + 1;
 	static constexpr UINT ICON_ID = 1;
 
@@ -55,9 +48,7 @@ private:
 	static NOTIFYICONDATA getIconData(HWND hWnd);
 	void addIcon();
 	void showContextMenu();
-	void addOutputDeviceMenu(PopupMenu* context_menu);
 	void showNotification();
-	String getTruncatedText(const String& text, int max_length);
 
 	bool custom_notification_;
 	FxNotification notification_;

@@ -29,6 +29,8 @@ To our ears it sounds better than before, especially on old TVs.
 - Raising Voice no longer pulls music and effects down by 6 dB.
 - Dynamic Boost works over its whole range. Before, it did almost nothing above 6.
 - The Movie Voice preset is set up again by ear.
+- Windows: a new window, the same as on Linux. Sliders move in steps of 0.1, each one has a tooltip that explains it, and there are 32 presets.
+- Windows: if you had overwritten the Movie Voice preset, your version stays in the list as "Movie Voice (old)".
 - Linux: when you choose speakers or HDMI in the system settings, FxSound follows. Before, the sound bypassed it and the sliders did nothing.
 - About 20 bug fixes on Windows and Linux.
 
@@ -36,7 +38,7 @@ To our ears it sounds better than before, especially on old TVs.
 
 The files are in [downloads](downloads).
 
-**Windows 10 and 11, 64-bit:** run `FxSound-Voice-1.0.1.exe`, it installs everything by itself. The driver is included, the regular FxSound is not needed. If the driver is not installed yet, Windows asks for permission once: click Yes. The file is not signed, so Windows may warn about an unknown publisher. The app icon first hides under the "^" arrow near the clock. The app speaks English, but installer messages are only in Russian for now.
+**Windows 10 and 11, 64-bit:** run `FxSound-Voice-1.0.1.exe`, it installs everything by itself. The driver is included, the regular FxSound is not needed. If the driver is not installed yet, Windows asks for permission once: click Yes. The file is not signed, so Windows may warn about an unknown publisher. The app icon first hides under the "^" arrow near the clock. The app has 10 languages, but installer messages are only in Russian for now.
 
 **Linux (Debian 13, Ubuntu 24.04, Mint 22, Kali and newer):**
 
@@ -74,6 +76,6 @@ bc1qe0k47qldcerlry70xm88x7p4fjle2xxjt5tyef
 
 ## Credits and license
 
-Based on [FxSound](https://github.com/fxsound2/fxsound-app), © FxSound LLC and contributors. Modified in December 2026. This is an unofficial version, not affiliated with FxSound LLC. The FxSound Audio Enhancer driver is included unchanged.
+Based on [FxSound](https://github.com/fxsound2/fxsound-app), © FxSound LLC and contributors. Modified in December 2026. This is an unofficial version, not affiliated with FxSound LLC. The FxSound Audio Enhancer driver is included unchanged. The Windows app uses the DejaVu Sans font ([license](source/fxsound/Project/DejaVuSans.LICENSE.txt)).
 
 This is a non-commercial project: it is free, and we ask you not to sell it. The license is the same as the original: [AGPL-3.0](LICENSE). The source code is in [source](source). To build for Windows, run `windows/build.sh`; for Linux, `source/linux/packaging/build-pkg.sh deb`.

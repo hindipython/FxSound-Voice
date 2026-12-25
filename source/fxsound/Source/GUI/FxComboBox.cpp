@@ -29,59 +29,8 @@ FxComboBox::FxComboBox()
     setColour(ComboBox::ColourIds::textColourId, theme.getCurrentColourScheme().getUIColour(LookAndFeel_V4::ColourScheme::defaultText));
 
     error_ = false;
-    button_ = nullptr;
 
     onShowPopup = []{};
-}
-
-void FxComboBox::setButton(DrawableButton* button)
-{
-    if (button_ == button)
-    {
-        return;
-    }
-
-    if (button_ != nullptr)
-    {
-        removeChildComponent(button_);
-    }
-
-    button_ = button;
-
-    // Button is made visible and positioned by FxTheme::drawComboBox
-    if (button_ != nullptr)
-    {
-        button_->setVisible(false);
-        addChildComponent(button_);
-    }
-
-    resized();
-    repaint();
-}
-
-DrawableButton* FxComboBox::getButton() const
-{
-    return button_;
-}
-
-void FxComboBox::highlightText(bool highlight)
-{
-    auto& theme = dynamic_cast<LookAndFeel_V4&>(getLookAndFeel());
-
-    if (!isItemEnabled(getSelectedId()))
-    {
-        setColour(ComboBox::ColourIds::textColourId, theme.getCurrentColourScheme().getUIColour(LookAndFeel_V4::ColourScheme::defaultText));
-        return;
-    }
-    
-    if (highlight && isEnabled())
-    {
-        setColour(ComboBox::ColourIds::textColourId, theme.getCurrentColourScheme().getUIColour(LookAndFeel_V4::ColourScheme::highlightedText));
-    }
-    else
-    {
-        setColour(ComboBox::ColourIds::textColourId, theme.getCurrentColourScheme().getUIColour(LookAndFeel_V4::ColourScheme::defaultText));
-    }
 }
 
 bool FxComboBox::getError()
@@ -111,7 +60,4 @@ void FxComboBox::showPopup()
     }
 
     ComboBox::showPopup();
-
-    // ComboBox::showPopup does not repaint, so repaint to let FxTheme::drawComboBox hide the button
-    repaint();
 }

@@ -24,10 +24,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <JuceHeader.h>
 #include "AudioPassthru.h"
+#include "FxLanguage.h"
 
 class FxModel final
 {
 public:
+	static constexpr const char* DEFAULT_PRESET = "Movie Voice";
+
 	enum Event { Notification=1, Subscription, PresetSelected, PresetListUpdated, PresetModified, OutputSelected, OutputListUpdated, OutputError, Other };
 	enum PresetType { AppPreset=1, UserPreset=2 };
 
@@ -39,7 +42,7 @@ public:
 		bool modified = false;
 
 		// What the user sees. The preset of this build keeps its English name in files and settings, or updates would lose it.
-		String label() const { return name == "Movie Voice" ? TRANS("Movie Voice") : name; }
+		String label() const { return name == DEFAULT_PRESET ? FxLanguage::text("preset.movie") : name; }
 	};
 
 	class Listener
@@ -141,16 +144,6 @@ public:
 		hotkey_support_ = hotkey_support;
 	}
 
-	bool isMenuClicked()
-	{
-		return menu_clicked_;
-	}
-
-	void setMenuClicked(bool clicked)
-	{
-		menu_clicked_ = clicked;
-	}
-
 	int getLanguage()
 	{
 		return language_;
@@ -200,7 +193,6 @@ private:
     bool output_disconnected_;
 
 	bool hotkey_support_;
-	bool menu_clicked_;
 	int language_;
 	bool debug_logging_;
 	std::vector<SoundDevice> output_devices_;

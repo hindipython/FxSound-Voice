@@ -19,53 +19,105 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #pragma once
 
 #include <JuceHeader.h>
-#include "FxView.h"
-#include "FxAudioControls.h"
-#include "FxEqualizer.h"
-#include "FxVisualizer.h"
+#include "FxComboBox.h"
+#include "FxModel.h"
 
-//==============================================================================
-/*
-*/
-class FxProView  : public FxView
+// The switch of the Linux window (Gtk.Switch)
+class FxSwitch : public ToggleButton
+{
+	void paintButton(Graphics& g, bool, bool) override;
+};
+
+class FxTrashButton : public Button
 {
 public:
-    FxProView();
-    ~FxProView() = default;
-
-	void startVisualizer();
-	void pauseVisualizer();
-	const Component& getVisualizer() const { return visualizer_; }
-
-	void update();
-
-    void setLookAndFeel();
+	FxTrashButton() : Button("delete") {}
 
 private:
+	void paintButton(Graphics& g, bool highlighted, bool down) override;
+};
+
+// A slider with its value beside it, or above it when vertical (Gtk.Scale)
+class FxScale : public Component
+{
+public:
+	FxScale(bool vertical, double low, double high, bool level); // level: dB with a mark at 0
+
+	void setValue(double value);
+	void setText(const String& title, const String& tooltip);
+
+	std::function<void(float)> onChange;
+
+private:
+	// The mouse works as in GTK
+	class ScaleSlider : public Slider
+	{
+		double snapValue(double value, DragMode drag_mode) override;
+		void mouseWheelMove(const MouseEvent& event, const MouseWheelDetails& wheel) override;
+
+		double wheel_rest_ = 0.0;
+	};
+
+	void resized() override;
+	void showValue();
+	static String format(double value);
+
+	ScaleSlider slider_;
+	Label value_;
+	bool vertical_;
+	String widest_;
+};
+
+// The window of the Linux version (linux/app/fxsound/gui.py): the same rows, sliders, order, colours and texts
+class FxProView : public Component, private FxModel::Listener
+{
+public:
+	static constexpr int WIDTH = 860;
+	static constexpr int HEIGHT = 680;
+
+	FxProView();
+	~FxProView() override;
+
+	void update();
+	void enablePowerButton(bool enable);
 	void enableTooltips(bool enable);
 
-	static constexpr int WIDTH = 1040;
-	static constexpr int HEIGHT = 491;
-	static constexpr int PRESET_LIST_X = 40;
-	static constexpr int OUTPUT_LIST_X = 530;
-	static constexpr int LIST_Y = 32;
-	static constexpr int AUDIO_X = 40;
-	static constexpr int AUDIO_Y = 88;
-	static constexpr int LIST_WIDTH = 470;
-	static constexpr int LIST_HEIGHT = 40;
+private:
+	static constexpr int PRESET_CHANGED_ID = 1000; // the first row "NAME *"
+	static constexpr int OUTPUT_AUTO_ID = 1000;
 
 	void resized() override;
 	void paint(Graphics& g) override;
-	void comboBoxChanged(ComboBox* combobox) override;
+	void lookAndFeelChanged() override;
 	void modelChanged(FxModel::Event model_event) override;
 
-	void mouseEnter(const MouseEvent& mouse_event) override;
-	void mouseExit(const MouseEvent& mouse_event) override;
+	void setTexts();
+	void updateBands();
+	void updatePresets();
+	void updateOutputs();
+	void updateStatus();
+	void savePreset();
+	void deletePreset();
 
-	FxAudioControls audio_controls_;
-	FxEqualizer equalizer_;
-    std::unique_ptr<TooltipWindow> tool_tip_;
-    FxVisualizer visualizer_;
+	FxSwitch power_;
+	Label power_label_;
+	Label preset_label_;
+	FxComboBox preset_box_;
+	TextButton save_;
+	FxTrashButton delete_;
+	FxComboBox language_box_;
+	Label output_label_;
+	FxComboBox output_box_;
+	std::vector<std::unique_ptr<FxScale>> effects_;
+	std::vector<std::unique_ptr<Label>> effect_labels_;
+	std::vector<std::unique_ptr<FxScale>> bands_;
+	std::vector<std::unique_ptr<Label>> band_labels_;
+	Label status_;
+	Label default_label_;
+	FxSwitch default_;
+	TextButton reset_;
+	juce::Rectangle<int> frame_;
+	std::unique_ptr<TooltipWindow> tooltips_;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FxProView)
+	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FxProView)
 };

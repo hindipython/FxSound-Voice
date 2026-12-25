@@ -18,7 +18,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "FxLanguage.h"
 #include "FxTheme.h"
+#include "FxController.h"
 #include <cstring>
+#include <map>
 
 namespace
 {
@@ -135,6 +137,63 @@ const FxLanguageInfo& FxLanguage::find(const String& language_code)
 
     jassert(default_entry != nullptr);
     return best != nullptr ? *best : *default_entry;
+}
+
+const std::vector<FxLanguage::WindowLanguage>& FxLanguage::windowLanguages()
+{
+    static const std::vector<WindowLanguage> languages = {
+        { "en", L"English" },
+        { "ru", L"\u0420\u0443\u0441\u0441\u043a\u0438\u0439" },
+        { "zh", L"\u7b80\u4f53\u4e2d\u6587" },
+        { "es", L"Espa\u00f1ol" },
+        { "pt", L"Portugu\u00eas" },
+        { "de", L"Deutsch" },
+        { "fr", L"Fran\u00e7ais" },
+        { "ja", L"\u65e5\u672c\u8a9e" },
+        { "tr", L"T\u00fcrk\u00e7e" },
+        { "ar", L"\u0627\u0644\u0639\u0631\u0628\u064a\u0629" } };
+    return languages;
+}
+
+String FxLanguage::windowLanguage()
+{
+    auto current = FxController::getInstance().getLanguage();
+    for (auto& language : windowLanguages())
+    {
+        if (current.startsWithIgnoreCase(language.code))
+        {
+            return language.code;
+        }
+    }
+
+    return "en";
+}
+
+MemoryBlock FxLanguage::resource(const String& name)
+{
+    auto info = FindResourceW(nullptr, name.toWideCharPointer(), MAKEINTRESOURCEW(10)); // RT_RCDATA
+    return info != nullptr ? MemoryBlock(LockResource(LoadResource(nullptr, info)), SizeofResource(nullptr, info)) : MemoryBlock();
+}
+
+String FxLanguage::text(const String& key)
+{
+    static std::map<String, var> loaded;
+
+    for (auto& code : { windowLanguage(), String("en") })
+    {
+        auto strings = loaded.find(code);
+        if (strings == loaded.end())
+        {
+            strings = loaded.emplace(code, JSON::parse(resource("I18N_" + code.toUpperCase()).toString())).first;
+        }
+
+        if (auto text = strings->second.getProperty(Identifier(key), {}).toString(); text.isNotEmpty())
+        {
+            return text;
+        }
+    }
+
+    return key;
 }
 
 FxLanguage::FxLanguage()

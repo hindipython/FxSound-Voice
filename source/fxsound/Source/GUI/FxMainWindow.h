@@ -19,66 +19,31 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #pragma once
 
 #include <JuceHeader.h>
-#include "FxWindow.h"
-#include "FxLiteView.h"
 #include "FxProView.h"
-#include "FxPowerButton.h"
 
-//==============================================================================
-/*
-	This class implements the desktop window that contains an instance of
-	our MainComponent class.
-*/
-class FxMainWindow : public FxWindow, private Button::Listener, public FxModel::Listener
+// A usual window with the title bar of Windows, as the Linux version has the one of its desktop
+class FxMainWindow : public DocumentWindow
 {
 public:
-    FxMainWindow();
-    ~FxMainWindow();
+	FxMainWindow();
+	~FxMainWindow() override;
 
-    void show();
-    void showLiteView();
-    void showProView();
-    void update();
-    void startVisualizer();
-    void pauseVisualizer();
-
-	void setLookAndFeel();
-    void setResizeImage();
-    void setIcon(bool power, bool processing);
-    void enablePowerButton(bool enable);
-
-    bool keyPressed(const KeyPress& key) override;
-    void visibilityChanged() override;
+	void show();
+	void hide();
+	void update();
+	void setIcon(bool power, bool processing);
+	void enablePowerButton(bool enable);
 
 private:
-    static constexpr int BUTTON_WIDTH = 24;
+	static constexpr int SPACE_FOR_TITLE_BAR = 40;
 
-    void showMenu();
-    void buttonClicked(Button* button) override;
-    void mouseEnter(const MouseEvent&) override;
-    void modelChanged(FxModel::Event model_event) override;
-	void userTriedToCloseWindow() override;
 	void closeButtonPressed() override;
-    void moved() override;
-	void lookAndFeelChanged() override;
+	void activeWindowStatusChanged() override;
+	void moved() override;
 
-	FxLiteView lite_view_;
-	FxProView  pro_view_;
-    FxPowerButton power_button_;
-    DrawableButton menu_button_;
-    DrawableButton resize_button_;
-    DrawableButton minimize_button_;
-    DrawableButton donate_button_;
-    BubbleMessageComponent help_bubble_;
+	FxProView view_;
+	bool placed_ = false;
+	String maximised_state_; // empty when the hidden window was not maximised
 
-    std::unique_ptr<Drawable> menu_image_;
-    std::unique_ptr<Drawable> menu_hover_image_;
-    std::unique_ptr<Drawable> resize_image_;
-    std::unique_ptr<Drawable> resize_hover_image_;
-    std::unique_ptr<Drawable> minimize_image_;
-    std::unique_ptr<Drawable> minimize_hover_image_;
-	std::unique_ptr<Drawable> donate_image_;
-	std::unique_ptr<Drawable> donate_hover_image_;
-
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FxMainWindow)
+	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FxMainWindow)
 };

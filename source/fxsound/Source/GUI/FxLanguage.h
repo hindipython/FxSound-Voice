@@ -58,6 +58,16 @@ public:
     // callers don't need to null-check the result themselves.
     static const FxLanguageInfo& find(const String& language_code);
 
+    // Texts of the main window and the tray menu: the translations of the Linux version
+    // (linux/app/fxsound/i18n/*.json, resources I18N_XX), English when there is none.
+    struct WindowLanguage { const char* code; const wchar_t* name; };
+    static const std::vector<WindowLanguage>& windowLanguages();
+    static String windowLanguage();
+    static String text(const String& key);
+
+    // A file inside the program (Project/resources.rc)
+    static MemoryBlock resource(const String& name);
+
     // Selects the dropdown entry matching language_code, without triggering
     // onLanguageChanged.
     void setSelectedLanguage(const String& language_code);

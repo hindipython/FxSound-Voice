@@ -427,25 +427,14 @@ copy $(TargetDir)$(TargetName).pdb ..\..\bin\$(PlatformTarget)\ /y
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\Source\GUI\FxDrawable.cpp" />
-    <ClCompile Include="..\Source\GUI\FxAudioControls.cpp" />
     <ClCompile Include="..\Source\GUI\FxOutputPreference.cpp" />
-    <ClCompile Include="..\Source\GUI\FxAudioSlider.cpp" />
-    <ClCompile Include="..\Source\GUI\FxBalanceSlider.cpp" />
-    <ClCompile Include="..\Source\GUI\FxPresetNameEditor.cpp" />
     <ClCompile Include="..\Source\GUI\FxHotkeyLabel.cpp" />
     <ClCompile Include="..\Source\GUI\FxLanguage.cpp" />
-    <ClCompile Include="..\Source\GUI\FxVisualizer.cpp" />
-    <ClCompile Include="..\Source\GUI\FxEqualizer.cpp" />
     <ClCompile Include="..\Source\GUI\FxNotification.cpp" />
     <ClCompile Include="..\Source\GUI\FxHyperlink.cpp" />
     <ClCompile Include="..\Source\GUI\FxComboBox.cpp" />
-    <ClCompile Include="..\Source\GUI\FxPowerButton.cpp" />
     <ClCompile Include="..\Source\GUI\FxSystemTrayView.cpp" />
-    <ClCompile Include="..\Source\GUI\FxView.cpp" />
-    <ClCompile Include="..\Source\GUI\FxLiteView.cpp" />
     <ClCompile Include="..\Source\GUI\FxProView.cpp" />
-    <ClCompile Include="..\Source\GUI\FxPresetImportDialog.cpp" />
-    <ClCompile Include="..\Source\GUI\FxPresetExportDialog.cpp" />
     <ClCompile Include="..\Source\GUI\FxSettingsDialog.cpp" />
     <ClCompile Include="..\Source\GUI\FxTheme.cpp" />
     <ClCompile Include="..\Source\GUI\FxMessage.cpp" />
@@ -2782,25 +2771,14 @@ copy $(TargetDir)$(TargetName).pdb ..\..\bin\$(PlatformTarget)\ /y
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\Source\GUI\FxDrawable.h" />
-    <ClInclude Include="..\Source\GUI\FxAudioControls.h" />
     <ClInclude Include="..\Source\GUI\FxOutputPreference.h" />
-    <ClInclude Include="..\Source\GUI\FxAudioSlider.h" />
-    <ClInclude Include="..\Source\GUI\FxBalanceSlider.h" />
-    <ClInclude Include="..\Source\GUI\FxPresetNameEditor.h" />
     <ClInclude Include="..\Source\GUI\FxHotkeyLabel.h" />
     <ClInclude Include="..\Source\GUI\FxLanguage.h" />
-    <ClInclude Include="..\Source\GUI\FxVisualizer.h" />
-    <ClInclude Include="..\Source\GUI\FxEqualizer.h" />
     <ClInclude Include="..\Source\GUI\FxNotification.h" />
     <ClInclude Include="..\Source\GUI\FxHyperlink.h" />
     <ClInclude Include="..\Source\GUI\FxComboBox.h" />
-    <ClInclude Include="..\Source\GUI\FxPowerButton.h" />
     <ClInclude Include="..\Source\GUI\FxSystemTrayView.h" />
-    <ClInclude Include="..\Source\GUI\FxLiteView.h" />
     <ClInclude Include="..\Source\GUI\FxProView.h" />
-    <ClInclude Include="..\Source\GUI\FxView.h" />
-    <ClInclude Include="..\Source\GUI\FxPresetImportDialog.h" />
-    <ClInclude Include="..\Source\GUI\FxPresetExportDialog.h" />
     <ClInclude Include="..\Source\GUI\FxSettingsDialog.h" />
     <ClInclude Include="..\Source\GUI\FxTheme.h" />
     <ClInclude Include="..\Source\GUI\FxMessage.h" />

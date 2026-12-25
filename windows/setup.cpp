@@ -40,9 +40,28 @@ static const File files[] = {
 	{113, L"FxSound.exe"},
 	{114, L"LICENSE.txt"},
 	{115, L"readme.txt"},
+	{116, L"Factsoft\\70's.fac"},
+	{117, L"Factsoft\\80's.fac"},
+	{118, L"Factsoft\\Alternative Rock.fac"},
+	{119, L"Factsoft\\Bass (Quizal).fac"},
+	{120, L"Factsoft\\Bass - ambience (Quizal).fac"},
+	{121, L"Factsoft\\Classic Rock.fac"},
+	{122, L"Factsoft\\Classical.fac"},
+	{123, L"Factsoft\\Conotating Life (Quizal).fac"},
+	{124, L"Factsoft\\Jazz.fac"},
+	{125, L"Factsoft\\Metal.fac"},
+	{126, L"Factsoft\\Modern Country.fac"},
+	{127, L"Factsoft\\Modern Rock.fac"},
+	{128, L"Factsoft\\Panserotaliya (Quizal).fac"},
+	{129, L"Factsoft\\Pop.fac"},
+	{130, L"Factsoft\\Quizal Star.fac"},
+	{131, L"Factsoft\\R&B.fac"},
+	{132, L"Factsoft\\Trap.fac"},
+	{133, L"Factsoft\\Underworld Life (Quizal).fac"},
+	{134, L"Factsoft\\Yoznogarda dy flybe - Life (Quizal).fac"},
 };
 static const File driverFiles[] = { {200, L"fxvad.inf"}, {201, L"fxvad.sys"}, {202, L"fxvadntamd64.cat"} };
-#define BUILD L"Сборка 14"
+#define BUILD L"Сборка 15"
 static const wchar_t TITLE[] = L"FxSound Voice", HWID[] = L"Root\\FXVAD", DEVICE[] = L"FxSound Audio Enhancer";
 static const wchar_t RUN_ONCE[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce";
 static const wchar_t RUN[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";

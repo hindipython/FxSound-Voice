@@ -175,24 +175,15 @@ FxController::FxController() : message_window_(L"FxSoundHotkeys", (WNDPROC)event
 
     gpu_render_ = settings_.getBool("gpu_render") && canSupportGpuRendering();
 
-	auto view = settings_.getInt("view");
-	if (view <= 0 || view > 2)
-	{
-		view_ = ViewType::Pro;
-	}
-	else
-	{
-		view_ = static_cast<ViewType>(view);
-	}
 	auto hotkeys_support = settings_.getBool("hotkeys") && SysInfo::canSupportHotkeys();
 	FxModel::getModel().setHotkeySupport(hotkeys_support);
 	if (hotkeys_support)
 	{
 		registerHotkeys();
 	}
-	FxModel::getModel().setMenuClicked(settings_.getBool("menu_clicked"));
 
-	always_on_top_ = settings_.getBool("always_on_top");
+	default_output_ = settings_.getBool("default_output", true);
+	output_auto_ = settings_.getBool("output_auto", true);
 	hide_help_tooltips_ = settings_.getBool("hide_help_tooltips");
 	hide_notifications_ = settings_.getBool("hide_notifications");
 	auto_updates_ = settings_.getBool("automatic_updates", true);
@@ -229,7 +220,6 @@ void FxController::initConfig(const String& commandline)
 
 	auto power_state = arg_list.getValueForOption("--power");
 	auto preset = arg_list.getValueForOption("--preset").unquoted();
-	auto view = arg_list.getValueForOption("--view");
 	auto output_device = arg_list.getValueForOption("--output").unquoted();
 	auto language = arg_list.getValueForOption("--language");
 	auto numbands = arg_list.getValueForOption("--num_bands");
@@ -267,16 +257,6 @@ void FxController::initConfig(const String& commandline)
 		setOutputName(output_device);
 	}
 
-	if (view.isNotEmpty())
-	{
-		auto value = view.getIntValue();
-		if (value == ViewType::Lite || value == ViewType::Pro)
-		{
-			settings_.setInt("view", value);
-			view_ = static_cast<ViewType>(value);
-		}
-	}
-
 	if (language.isEmpty())
 	{
 		language = settings_.getString("language");
@@ -290,11 +270,12 @@ void FxController::initConfig(const String& commandline)
 
 	// ------------------------------------------------------------------------------------------
 	//  NumBands / Balance / FilterQ / MasterGain  / Volume Leveling - SET ON START
+	//  The window has no controls for them, so a value left from an older version must not change the sound
 	// ------------------------------------------------------------------------------------------
 	int nb = 10;
 	if (numbands == "")
 	{
-		nb = settings_.getInt("num_bands");
+		nb = DEFAULT_NUM_EQ_BANDS;
 	}
 	else
 	{
@@ -306,7 +287,7 @@ void FxController::initConfig(const String& commandline)
 	float vl = 0;
 	if (volume_leveling.isEmpty())
 	{
-		vl = static_cast<float>(settings_.getDouble("volume_leveling"));
+		vl = DEFAULT_VOLUME_LEVELING;
 	}
 	else
 	{
@@ -318,7 +299,7 @@ void FxController::initConfig(const String& commandline)
 	float bl = 0;
 	if (balance == "")
 	{
-		bl = static_cast<float>(settings_.getDouble("balance"));
+		bl = DEFAULT_BALANCE;
 	}
 	else
 	{
@@ -330,7 +311,7 @@ void FxController::initConfig(const String& commandline)
 	float fq = 0;
 	if (filterq == "")
 	{
-		fq = static_cast<float>(settings_.getDouble("filter_q"));
+		fq = DEFAULT_FILTER_Q;
 	}
 	else
 	{
@@ -342,7 +323,7 @@ void FxController::initConfig(const String& commandline)
 	float mg = 0;
 	if (mastergain == "")
 	{
-		mg = static_cast<float>(settings_.getDouble("master_gain"));
+		mg = DEFAULT_MASTER_GAIN;
 	}
 	else
 	{
@@ -363,7 +344,6 @@ void FxController::applyConfig(const String& commandline)
 	}
 
 	auto power_state = arg_list.getValueForOption("--power");
-	auto view = arg_list.getValueForOption("--view");
 	auto output_device = arg_list.getValueForOption("--output").unquoted();
 	auto language = arg_list.getValueForOption("--language");
 	auto numbands = arg_list.getValueForOption("--num_bands");
@@ -514,17 +494,6 @@ void FxController::applyConfig(const String& commandline)
 		setMasterGain(mg);
 	}
 
-	if (view.isNotEmpty())
-	{
-		auto value = view.getIntValue();
-		if (value == ViewType::Lite || value == ViewType::Pro)
-		{
-			settings_.setInt("view", value);
-			view_ = static_cast<ViewType>(value);
-		}
-		showView();
-	}
-
 	if (language.isNotEmpty())
 	{
 		setLanguage(language);
@@ -556,10 +525,7 @@ void FxController::applyConfig(const String& commandline)
 			}
         }
 
-		if (view_ == ViewType::Pro)
-		{
-			main_window_->update();
-		}
+		main_window_->update();
 	}
 
 	if (band_gain.isNotEmpty())
@@ -575,10 +541,7 @@ void FxController::applyConfig(const String& commandline)
 			}
 		}
 
-		if (view_ == ViewType::Pro)
-		{
-			main_window_->update();
-		}
+		main_window_->update();
 	}
 
 	if (effect.isNotEmpty())
@@ -609,10 +572,7 @@ void FxController::applyConfig(const String& commandline)
 					setEffectValue(FxEffects::Back, value);
 			}
 
-			if (view_ == ViewType::Pro)
-			{
-				main_window_->update();
-			}
+			main_window_->update();
 		}
 	}
 }
@@ -738,8 +698,6 @@ void FxController::init(FxMainWindow* main_window, FxSystemTrayView* system_tray
 		{
 			RegDeleteTree(HKEY_CURRENT_USER, L"Software\\DFX");
 
-			FxModel::getModel().pushMessage(" ", { TRANS("Click here to see what's new on this version!"), "https://www.fxsound.com/changelog" });
-
 			settings_.setString("version", app_version);
 			settings_.setBool("run_minimized", false);
 		}
@@ -769,34 +727,19 @@ void FxController::init(FxMainWindow* main_window, FxSystemTrayView* system_tray
 
 		setPowerState(settings_.getBool("power"));
 
+		if (!settings_.getBool("linux_window"))
+		{
+			setAsideOldMoviePreset();
+			settings_.setBool("linux_window", true);
+		}
+
 		initPresets();
 
-		auto preset_name = settings_.getString("preset");
-		if (!setPreset(preset_name))
+		// With the changes that were not saved
+		if (!setPreset(settings_.getString("preset"), true, true))
 		{
 			setPreset(0);
 		}
-
-		showView();
-
-		auto theme_mode = settings_.getInt("theme_mode", 0);
-		if (theme_mode < 0 || theme_mode >= static_cast<int>(FxThemeMode::NumModes))
-		{
-			theme_mode = 0;
-		}
-		if (FxTheme::getThemeMode() != static_cast<FxThemeMode>(theme_mode))
-		{
-			FxTheme::setThemeMode(static_cast<FxThemeMode>(theme_mode));
-			main_window_->sendLookAndFeelChange();
-
-			auto* theme = dynamic_cast<FxTheme*>(&LookAndFeel::getDefaultLookAndFeel());
-			if (theme != nullptr)
-			{
-				theme->loadFont(language_);
-			}
-		}
-
-		survey_tip_ = !settings_.getBool("survey_displayed");
 
 		if (!settings_.getBool("run_minimized"))
 		{
@@ -865,12 +808,36 @@ void FxController::deleteAutoSavedPreset(const String& preset_name)
 	auto_save_counter_ = 0;
 }
 
+// Older versions kept every moved slider for good, so after an update the movie preset would still show the old values.
+// A copy that the user saved stays in the list under another name.
+void FxController::setAsideOldMoviePreset()
+{
+	const String name = FxModel::DEFAULT_PRESET;
+	auto dir = File::getSpecialLocation(File::SpecialLocationType::userApplicationDataDirectory).getChildFile("FxSound\\Presets");
+	auto saved = dir.getChildFile(name + ".fac");
+	if (saved.existsAsFile() && dfx_dsp_.loadPreset(saved.getFullPathName().toWideCharPointer()) == 0 &&
+		dfx_dsp_.savePreset((name + " (old)").toWideCharPointer(), dir.getFullPathName().toWideCharPointer()) == 0)
+	{
+		saved.deleteFile();
+	}
+	deleteAutoSavedPreset(name);
+}
+
 void FxController::initPresets()
 {
 	Array<FxModel::Preset> presets;
 	auto working_dir = File::getCurrentWorkingDirectory();
 	FileSearchPath preset_search_path(File::addTrailingSeparator(working_dir.getFullPathName()) + L"Factsoft");
 	auto app_preset_paths = preset_search_path.findChildFiles(File::findFiles, false, "*.fac");
+	// The order of the Linux version: the default preset, the presets with a name, then the numbered ones
+	std::sort(app_preset_paths.begin(), app_preset_paths.end(), [](const File& a, const File& b) {
+		auto key = [](const File& f) {
+			auto name = f.getFileNameWithoutExtension();
+			auto number = name.containsOnly("0123456789") ? name.getIntValue() : 0;
+			return std::make_tuple(name != FxModel::DEFAULT_PRESET, number, name);
+		};
+		return key(a) < key(b);
+	});
 	for (auto path : app_preset_paths)
 	{
 		auto preset_info = dfx_dsp_.getPresetInfo(path.getFullPathName().toWideCharPointer());
@@ -920,45 +887,11 @@ void FxController::initPresets()
 	}
 }
 
-void FxController::showView()
-{
-	if (view_ == ViewType::Pro)
-	{
-		main_window_->showProView();
-	}
-	else
-	{
-		main_window_->showLiteView();
-	}
-}
-
-void FxController::switchView()
-{
-	if (view_ == ViewType::Pro)
-	{
-		view_ = ViewType::Lite;
-		main_window_->showLiteView();
-		settings_.setInt("view", static_cast<int>(view_));
-	}
-	else
-	{
-		view_ = ViewType::Pro;
-		main_window_->showProView();
-		settings_.setInt("view", static_cast<int>(view_));
-	}
-}
-
-ViewType FxController::getCurrentView()
-{
-	return view_;
-}
-
 void FxController::hideMainWindow()
 {
 	if (main_window_->isOnDesktop())
 	{
-		main_window_->removeFromDesktop();
-		main_window_->setVisible(false);
+		main_window_->hide();
 		settings_.setBool("run_minimized", true);
 	}
 
@@ -981,29 +914,6 @@ void FxController::showMainWindow()
 		auto power = FxModel::getModel().getPowerState();
 		main_window_->setIcon(power, audio_process_on_);
 
-		if (survey_tip_)
-		{
-			int survey_timer = settings_.getInt("survey_timer");
-			if (survey_timer == 0)
-			{
-				survey_timer = static_cast<int>(std::time(nullptr) + (7 * (24 * 60 * 60)));
-				settings_.setInt("survey_timer", survey_timer);
-			}
-			else
-			{
-				uint64_t current_time = std::time(nullptr);
-				if ((int)current_time > survey_timer)
-				{
-					survey_tip_ = false;
-					settings_.setBool("survey_displayed", true);
-					String message = TRANS("Thanks for using FxSound! Would you be\r\ninterested in helping us by taking a quick 4 minute\r\nsurvey so we can make FxSound better?");
-					if (authenticated_)
-					{
-						FxModel::getModel().pushMessage(message, { TRANS("Take the survey."), "https://forms.gle/ATx1ayXDWRaMdiR59" });
-					}
-				}
-			}
-		}
 	}
 }
 
@@ -1015,17 +925,6 @@ bool FxController::isMainWindowVisible()
 	}
 
 	return false;
-}
-
-void FxController::setMenuClicked(bool clicked)
-{
-	settings_.setBool("menu_clicked", clicked);
-	FxModel::getModel().setMenuClicked(clicked);
-}
-
-FxWindow* FxController::getMainWindow()
-{
-	return main_window_;
 }
 
 Point<int> FxController::getSystemTrayWindowPosition(int width, int height)
@@ -1067,14 +966,32 @@ void FxController::setPowerState(bool power_state)
 	main_window_->enablePowerButton(true);
 
 	FxModel::getModel().setPowerState(power_state);	
-	powerOn(power_state);
+	powerOn(isRouted());
 	settings_.setBool("power", power_state);
 
 	system_tray_view_->setStatus(power_state, audio_process_on_);
 	main_window_->setIcon(power_state, audio_process_on_);
 }
 
-bool FxController::setPreset(const String& preset_name, bool notify)
+// The sound goes through FxSound. When it does not, Windows plays straight to the real device
+bool FxController::isRouted()
+{
+	return FxModel::getModel().getPowerState() && default_output_;
+}
+
+bool FxController::isDefaultOutput() const
+{
+	return default_output_;
+}
+
+void FxController::setDefaultOutput(bool is_default)
+{
+	default_output_ = is_default;
+	settings_.setBool("default_output", is_default);
+	setPowerState(FxModel::getModel().getPowerState());
+}
+
+bool FxController::setPreset(const String& preset_name, bool notify, bool restore)
 {
 	auto& model = FxModel::getModel();
 
@@ -1083,14 +1000,15 @@ bool FxController::setPreset(const String& preset_name, bool notify)
 	{
 		if (model.getPreset(i).name == preset_name)
 		{
-			return setPreset(i, notify);
+			return setPreset(i, notify, restore);
 		}
 	}
 
 	return false;
 }
 
-bool FxController::setPreset(int selected_index, bool notify)
+// As in the Linux version a preset loads as it was saved. Changes that were not saved survive only a restart (restore)
+bool FxController::setPreset(int selected_index, bool notify, bool restore)
 {
 	auto& model = FxModel::getModel();
 
@@ -1101,15 +1019,16 @@ bool FxController::setPreset(int selected_index, bool notify)
 
 	auto preset = model.getPreset(selected_index);
 
-	// Auto-save the current preset if it was modified, also when the same preset is selected again.
-	// After a delete or a rename the index already points to another preset, and nothing is left to save
-	if (preset_dirty_ && model.isPresetModified())
-		autoSavePreset(model.getSelectedPreset());
+	if (!restore)
+	{
+		deleteAutoSavedPreset(model.getPreset(model.getSelectedPreset()).name);
+		model.setPresetModified(model.getSelectedPreset(), false);
+		deleteAutoSavedPreset(preset.name);
+	}
 
 	if (preset.path.isNotEmpty())
 	{
-		// If this preset has a readable auto-saved version, load it instead of the original
-		auto modified = dfx_dsp_.loadPreset(getAutoSavePresetPath(preset.name).toWideCharPointer()) == 0;
+		auto modified = restore && dfx_dsp_.loadPreset(getAutoSavePresetPath(preset.name).toWideCharPointer()) == 0;
 		if (!modified && dfx_dsp_.loadPreset(preset.path.toWideCharPointer()) != 0)
 		{
 			// The file is gone or damaged: stay on the current preset, and let the list show it
@@ -1122,18 +1041,7 @@ bool FxController::setPreset(int selected_index, bool notify)
 		settings_.setString("preset", preset.name);
 		model.selectPreset(selected_index, true);
 
-		for (auto e = 0; e < FxEffects::EffectType::NumEffects; e++)
-		{
-			auto value = dfx_dsp_.getEffectValue(static_cast<DfxDsp::Effect>(e));
-			dfx_dsp_.setEffectValue(static_cast<DfxDsp::Effect>(e), value * 10);
-		}
-
-		auto num_bands = getNumEqBands();
-		for (auto b = 0; b < num_bands; b++)
-		{
-			dfx_dsp_.setEqBandFrequency(b, dfx_dsp_.getEqBandFrequency(b));
-			dfx_dsp_.setEqBandBoostCut(b, dfx_dsp_.getEqBandBoostCut(b));
-		}
+		applyLoadedPreset();
 	}
 
 	if (notify && FxModel::getModel().getPowerState())
@@ -1142,6 +1050,62 @@ bool FxController::setPreset(int selected_index, bool notify)
 	}
 
 	return true;
+}
+
+void FxController::applyLoadedPreset()
+{
+	for (auto e = 0; e < FxEffects::EffectType::NumEffects; e++)
+	{
+		auto value = dfx_dsp_.getEffectValue(static_cast<DfxDsp::Effect>(e));
+		dfx_dsp_.setEffectValue(static_cast<DfxDsp::Effect>(e), value * 10);
+	}
+
+	auto num_bands = getNumEqBands();
+	for (auto b = 0; b < num_bands; b++)
+	{
+		dfx_dsp_.setEqBandFrequency(b, dfx_dsp_.getEqBandFrequency(b));
+		dfx_dsp_.setEqBandBoostCut(b, dfx_dsp_.getEqBandBoostCut(b));
+	}
+}
+
+// The button "Reset": the default preset as it came with the program, also when the user has saved over it
+void FxController::resetToDefault()
+{
+	auto& model = FxModel::getModel();
+
+	if (!setPreset(FxModel::DEFAULT_PRESET, false) || model.getPreset(model.getSelectedPreset()).type == FxModel::PresetType::AppPreset)
+	{
+		return;
+	}
+
+	auto original = File::getCurrentWorkingDirectory().getChildFile(String("Factsoft\\") + FxModel::DEFAULT_PRESET + ".fac");
+	if (dfx_dsp_.loadPreset(original.getFullPathName().toWideCharPointer()) == 0)
+	{
+		applyLoadedPreset();
+		model.setPresetModified(model.getSelectedPreset(), true);
+		preset_dirty_ = true;
+		main_window_->update();
+	}
+}
+
+bool FxController::isOutputAuto() const
+{
+	return output_auto_;
+}
+
+// The user's pick in the window. -1: the device Windows prefers
+void FxController::chooseOutput(int output)
+{
+	output_auto_ = output < 0;
+	settings_.setBool("output_auto", output_auto_);
+	if (!output_auto_)
+	{
+		setOutput(output, true);
+	}
+	else if (auto device = getPreferredOutput(); !device.pwszID.empty())
+	{
+		setOutput(device.pwszID.c_str(), true);
+	}
 }
 
 void FxController::setOutput(const String output_device_id, bool notify)
@@ -1210,7 +1174,7 @@ void FxController::setOutput(const String output_device_id, bool notify)
 	}
 	else
 	{
-		if (FxModel::getModel().getPowerState())
+		if (isRouted())
 		{
 			powerOn(true);
 			audio_passthru_->mute(false);
@@ -1450,108 +1414,6 @@ void FxController::resetPresets()
 	}
 
 	FxModel::getModel().pushMessage(TRANS("Presets are restored to factory defaults"));
-}
-
-void FxController::exportPresets(const Array< FxModel::Preset>& presets, std::function<void (bool)> onComplete)
-{
-	auto path_name = File::addTrailingSeparator(File::getSpecialLocation(File::SpecialLocationType::userDocumentsDirectory).getFullPathName()) + L"FxSound\\Presets\\Export\\";
-
-	File path(path_name);
-	if (!path.exists())
-	{
-		path.createDirectory();
-	}
-
-	auto export_path = path.getFullPathName();
-
-	// Walk the presets one at a time instead of a blocking for-loop: FxConfirmationMessage::showMessage()
-	// is asynchronous now, so each preset only moves on to the next once the user has answered (or once
-	// it is exported outright, when no overwrite confirmation is needed).
-	auto presets_to_process = std::make_shared<Array<FxModel::Preset>>(presets);
-	auto index = std::make_shared<int>(0);
-	auto exported = std::make_shared<bool>(false);
-
-	auto processNext = std::make_shared<std::function<void()>>();
-	*processNext = [this, presets_to_process, index, exported, path_name, export_path, processNext, onComplete]()
-	{
-		if (*index >= presets_to_process->size())
-		{
-			onComplete(*exported);
-			*processNext = nullptr;
-			return;
-		}
-
-		auto preset = (*presets_to_process)[(*index)++];
-		auto preset_file = File(path_name + preset.name + ".fac");
-
-		auto doExport = [this, preset, export_path, exported, processNext]()
-		{
-			if (dfx_dsp_.exportPreset(preset.path.toWideCharPointer(), preset.name.toWideCharPointer(), export_path.toWideCharPointer()) == 0)
-				*exported = true;
-			(*processNext)();
-		};
-
-		if (preset_file.exists())
-		{
-			FxConfirmationMessage::showMessage(FormatString(TRANS("Preset file %s already exists in the export path, do you want to overwrite the preset file?"), preset.name),
-				FxConfirmationMessage::Style::YesNo,
-				[doExport, processNext](bool overwrite)
-				{
-					if (overwrite)
-					{
-						doExport();
-					}
-					else
-					{
-						(*processNext)();
-					}
-				});
-		}
-		else
-		{
-			doExport();
-		}
-	};
-
-	(*processNext)();
-}
-
-bool FxController::importPresets(const Array<File>& preset_files, StringArray& imported_presets, StringArray& skipped_presets)
-{
-	auto path_name = File::addTrailingSeparator(File::getSpecialLocation(File::SpecialLocationType::userApplicationDataDirectory).getFullPathName()) + L"FxSound\\Presets";
-	File path(path_name);
-	if (!path.exists())
-	{
-		path.createDirectory();
-	}
-
-	auto& model = FxModel::getModel();
-
-	for (auto preset_file : preset_files)
-	{
-		auto preset_info = dfx_dsp_.getPresetInfo(preset_file.getFullPathName().toWideCharPointer());
-		if (!preset_info.name.empty() && model.isPresetNameValid(preset_info.name.c_str()) &&
-			preset_file.copyFileTo(File(path_name + "\\" + preset_info.name.c_str() + ".fac")))
-		{
-			imported_presets.add(preset_info.name.c_str());
-		}
-		else
-		{
-			skipped_presets.add(preset_info.name.empty() ? preset_file.getFileName() : String(preset_info.name.c_str()));
-		}
-	}
-
-	if (!imported_presets.isEmpty())
-	{
-		initPresets();
-
-		auto preset_name = settings_.getString("preset");
-		setPreset(preset_name);
-
-		return true;
-	}
-
-	return false;
 }
 
 void FxController::initOutputs(std::vector<SoundDevice>& sound_devices)
@@ -1990,7 +1852,7 @@ void FxController::setNumEqBands(int num_bands)
 	settings_.setInt("num_bands", num_bands);
 
 	// The gains stay on band numbers, not on frequencies: load the preset again for the new bands
-	setPreset(model.getSelectedPreset(), false);
+	setPreset(model.getSelectedPreset(), false, true);
 }
 
 float FxController::getVolumeLeveling()
@@ -2375,29 +2237,12 @@ void FxController::timerCallback()
 		audio_process_on_ = true;
 		system_tray_view_->setStatus(power, true);
 		main_window_->setIcon(power, true);
-		main_window_->startLogoAnimation();
-		if (view_ == ViewType::Pro)
-		{
-			main_window_->update(); // showProView() would move the window to its saved position
-			main_window_->startVisualizer();
-		}
 	}
 	if (audio_process_off_counter_ == 5 && audio_process_on_)
 	{
 		audio_process_on_ = false;
 		system_tray_view_->setStatus(power, false);
 		main_window_->setIcon(power, false);
-		main_window_->stopLogoAnimation();
-		if (view_ == ViewType::Pro)
-		{
-			main_window_->update();
-			main_window_->pauseVisualizer();
-		}
-	}
-	if (audio_process_on_ && view_ == ViewType::Pro)
-	{
-		// The visualizer stops by itself in the background
-		main_window_->startVisualizer();
 	}
 
 	// Auto-save modified preset if there are unsaved changes
@@ -2645,7 +2490,7 @@ void FxController::setHelpTooltipsHidden(bool status)
 {
 	hide_help_tooltips_ = status;
 	settings_.setBool("hide_help_tooltips", status);
-	main_window_->repaint();
+	main_window_->sendLookAndFeelChange();
 }
 
 bool FxController::isNotificationsHidden()
@@ -2664,17 +2509,6 @@ String FxController::getLanguage() const
 	return language_;
 }
 
-// The Resources submodule (FxSound.ru.txt) has no strings for the dialogue mixer yet. Other languages show them in English.
-static const wchar_t RUSSIAN_MIXER_STRINGS[] =
-		L"language: Russian\ncountries: ru\n"
-		L"\"Movie Voice\" = \"\u0424\u0438\u043b\u044c\u043c\u044b - \u0433\u043e\u043b\u043e\u0441 \u0432\u044b\u0448\u0435\"\n"
-		L"\"Voice\" = \"\u0413\u043e\u043b\u043e\u0441\"\n"
-		L"\"Front Sounds\" = \"\u041f\u0435\u0440\u0435\u0434\u043d\u0438\u0435 \u0437\u0432\u0443\u043a\u0438\"\n"
-		L"\"Background Sounds\" = \"\u0417\u0430\u0434\u043d\u0438\u0435 \u0437\u0432\u0443\u043a\u0438\"\n"
-		L"\"Makes speech in movies clearer.\\r\\nFurther right = clearer words\" = \"\u0414\u0435\u043b\u0430\u0435\u0442 \u0440\u0435\u0447\u044c \u0432 \u0444\u0438\u043b\u044c\u043c\u0430\u0445 \u0440\u0430\u0437\u0431\u043e\u0440\u0447\u0438\u0432\u0435\u0435.\\r\\n\u041f\u0440\u0430\u0432\u0435\u0435 = \u0441\u043b\u043e\u0432\u0430 \u0441\u043b\u044b\u0448\u043d\u0435\u0435\"\n"
-		L"\"Volume of sounds in front of you, except speech, in dB.\\r\\n0 = unchanged, left = quieter\" = \"\u0413\u0440\u043e\u043c\u043a\u043e\u0441\u0442\u044c \u0437\u0432\u0443\u043a\u043e\u0432 \u043f\u0435\u0440\u0435\u0434 \u0432\u0430\u043c\u0438, \u043a\u0440\u043e\u043c\u0435 \u0440\u0435\u0447\u0438, \u0432 \u0434\u0411.\\r\\n0 = \u0431\u0435\u0437 \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u0439, \u043b\u0435\u0432\u0435\u0435 = \u0442\u0438\u0448\u0435\"\n"
-		L"\"Volume of music and effects around you, in dB.\\r\\n0 = unchanged, left = quieter.\\r\\nIn plain stereo this is an estimate\" = \"\u0413\u0440\u043e\u043c\u043a\u043e\u0441\u0442\u044c \u043c\u0443\u0437\u044b\u043a\u0438 \u0438 \u044d\u0444\u0444\u0435\u043a\u0442\u043e\u0432 \u0432\u043e\u043a\u0440\u0443\u0433, \u0432 \u0434\u0411.\\r\\n0 = \u0431\u0435\u0437 \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u0439, \u043b\u0435\u0432\u0435\u0435 = \u0442\u0438\u0448\u0435.\\r\\n\u0412 \u043e\u0431\u044b\u0447\u043d\u043e\u043c \u0441\u0442\u0435\u0440\u0435\u043e \u044d\u0442\u043e \u043e\u0446\u0435\u043d\u043a\u0430\"\n";
-
 void FxController::setLanguage(String language_code)
 {
 	if (language_code.isEmpty())
@@ -2690,12 +2524,7 @@ void FxController::setLanguage(String language_code)
 	auto& language_info = FxLanguage::find(language_);
 	if (language_info.translation_data != nullptr && language_info.translation_data_size != 0)
 	{
-		auto* strings = new LocalisedStrings(String::createStringFromData(language_info.translation_data, language_info.translation_data_size), false);
-		if (String(language_info.code) == "ru")
-		{
-			strings->addStrings(LocalisedStrings(String(RUSSIAN_MIXER_STRINGS), false));
-		}
-		LocalisedStrings::setCurrentMappings(strings);
+		LocalisedStrings::setCurrentMappings(new LocalisedStrings(String::createStringFromData(language_info.translation_data, language_info.translation_data_size), false));
 	}
 
 	auto* theme = dynamic_cast<FxTheme*>(&LookAndFeel::getDefaultLookAndFeel());
@@ -2717,6 +2546,10 @@ void FxController::setLanguage(String language_code)
 		{
 			window->sendLookAndFeelChange();
 		}
+	}
+	if (main_window_ != nullptr)
+	{
+		main_window_->sendLookAndFeelChange();
 	}
 }
 
@@ -2952,40 +2785,6 @@ void FxController::setNewOutputPrioritized(bool prioritize)
 	settings_.setBool("prioritize_new_output", prioritize);
 }
 
-FxThemeMode FxController::getThemeMode()
-{
-	return FxTheme::getThemeMode();
-}
-
-void FxController::setThemeMode(FxThemeMode mode)
-{
-	if (mode == getThemeMode())
-	{
-		return;
-	}
-
-	FxTheme::setThemeMode(mode);
-	settings_.setInt("theme_mode", static_cast<int>(mode));
-	setLanguage(getLanguage()); // To reload font for the new theme
-	main_window_->sendLookAndFeelChange();
-
-	auto power = FxModel::getModel().getPowerState();
-	main_window_->setIcon(power, audio_process_on_);
-	system_tray_view_->setStatus(power, audio_process_on_);
-}
-
-bool FxController::isAlwaysOnTop()
-{
-	return always_on_top_;
-}
-
-void FxController::setAlwaysOnTop(bool always_on_top)
-{
-	always_on_top_ = always_on_top;
-	settings_.setBool("always_on_top", always_on_top);
-	main_window_->setAlwaysOnTop(always_on_top);
-}
-
 // A new Windows profile may not have this key, RegSetKeyValueW creates it
 static const wchar_t RUN_KEY[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 
@@ -3071,26 +2870,6 @@ void FxController::unregisterHotkeys()
 		::UnregisterHotKey(message_window_.getHandle(), CMD_PREVIOUS_PRESET);
 		::UnregisterHotKey(message_window_.getHandle(), CMD_NEXT_OUTPUT);
 		hotkeys_registered_ = false;
-	}
-}
-
-void FxController::getSpectrumBandValues(Array<float>& band_values)
-{
-	float values[NUM_SPECTRUM_BANDS] = { 0 };
-
-	dfx_dsp_.getSpectrumBandValues(values, NUM_SPECTRUM_BANDS);
-
-	band_values.clearQuick();
-	for (auto i = 0; i < NUM_SPECTRUM_BANDS; i++)
-	{
-		if (audio_process_on_)
-		{
-			band_values.set(i, values[i]);
-		}
-		else
-		{
-			band_values.set(i, 0.01f);
-		}
 	}
 }
 

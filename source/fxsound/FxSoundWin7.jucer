@@ -129,35 +129,15 @@
         <GROUP id="{59F271E4-F186-3EBD-DA7B-97C454130F71}" name="Components">
           <FILE id="pJne9q" name="FxDrawable.cpp" compile="1" resource="0" file="Source/GUI/FxDrawable.cpp"/>
           <FILE id="jwxS77" name="FxDrawable.h" compile="0" resource="0" file="Source/GUI/FxDrawable.h"/>
-          <FILE id="N6P93n" name="FxAudioControls.cpp" compile="1" resource="0"
-                file="Source/GUI/FxAudioControls.cpp"/>
-          <FILE id="vJI7Vh" name="FxAudioControls.h" compile="0" resource="0"
-                file="Source/GUI/FxAudioControls.h"/>
           <FILE id="tY9ry3" name="FxOutputPreference.cpp" compile="1" resource="0"
                 file="Source/GUI/FxOutputPreference.cpp"/>
           <FILE id="FllKLy" name="FxOutputPreference.h" compile="0" resource="0"
                 file="Source/GUI/FxOutputPreference.h"/>
-          <FILE id="m61HtG" name="FxAudioSlider.cpp" compile="1" resource="0"
-                file="Source/GUI/FxAudioSlider.cpp"/>
-          <FILE id="QluxCZ" name="FxAudioSlider.h" compile="0" resource="0" file="Source/GUI/FxAudioSlider.h"/>
-          <FILE id="DJqpJR" name="FxBalanceSlider.cpp" compile="1" resource="0"
-                file="Source/GUI/FxBalanceSlider.cpp"/>
-          <FILE id="GM1Bld" name="FxBalanceSlider.h" compile="0" resource="0"
-                file="Source/GUI/FxBalanceSlider.h"/>
-          <FILE id="qb7R1e" name="FxPresetNameEditor.cpp" compile="1" resource="0"
-                file="Source/GUI/FxPresetNameEditor.cpp"/>
-          <FILE id="kYhKSD" name="FxPresetNameEditor.h" compile="0" resource="0"
-                file="Source/GUI/FxPresetNameEditor.h"/>
           <FILE id="s2OsmF" name="FxHotkeyLabel.cpp" compile="1" resource="0"
                 file="Source/GUI/FxHotkeyLabel.cpp"/>
           <FILE id="hu90ED" name="FxHotkeyLabel.h" compile="0" resource="0" file="Source/GUI/FxHotkeyLabel.h"/>
           <FILE id="Tdb1eI" name="FxLanguage.cpp" compile="1" resource="0" file="Source/GUI/FxLanguage.cpp"/>
           <FILE id="YH14mJ" name="FxLanguage.h" compile="0" resource="0" file="Source/GUI/FxLanguage.h"/>
-          <FILE id="Qbcp2S" name="FxVisualizer.cpp" compile="1" resource="0"
-                file="Source/GUI/FxVisualizer.cpp"/>
-          <FILE id="ZTvcaq" name="FxVisualizer.h" compile="0" resource="0" file="Source/GUI/FxVisualizer.h"/>
-          <FILE id="PFkZyE" name="FxEqualizer.cpp" compile="1" resource="0" file="Source/GUI/FxEqualizer.cpp"/>
-          <FILE id="tp9RTX" name="FxEqualizer.h" compile="0" resource="0" file="Source/GUI/FxEqualizer.h"/>
           <FILE id="WojPjZ" name="FxNotification.cpp" compile="1" resource="0"
                 file="Source/GUI/FxNotification.cpp"/>
           <FILE id="MLmEyk" name="FxNotification.h" compile="0" resource="0"
@@ -167,31 +147,16 @@
           <FILE id="DkAjMK" name="FxComboBox.cpp" compile="1" resource="0" file="Source/GUI/FxComboBox.cpp"
                 xcodeResource="1"/>
           <FILE id="WuT1Cs" name="FxComboBox.h" compile="0" resource="0" file="Source/GUI/FxComboBox.h"/>
-          <FILE id="pY8N2i" name="FxPowerButton.cpp" compile="1" resource="0"
-                file="Source/GUI/FxPowerButton.cpp"/>
-          <FILE id="VTb6MM" name="FxPowerButton.h" compile="0" resource="0" file="Source/GUI/FxPowerButton.h"/>
         </GROUP>
         <GROUP id="{F847142A-EC2B-3BDE-DD50-1DA2CB4E9C78}" name="Views">
           <FILE id="heuftZ" name="FxSystemTrayView.cpp" compile="1" resource="0"
                 file="Source/GUI/FxSystemTrayView.cpp"/>
           <FILE id="gZOMvw" name="FxSystemTrayView.h" compile="0" resource="0"
                 file="Source/GUI/FxSystemTrayView.h"/>
-          <FILE id="uC1bA1" name="FxView.cpp" compile="1" resource="0" file="Source/GUI/FxView.cpp"/>
-          <FILE id="e0V6RH" name="FxLiteView.cpp" compile="1" resource="0" file="Source/GUI/FxLiteView.cpp"/>
-          <FILE id="gNJQUb" name="FxLiteView.h" compile="0" resource="0" file="Source/GUI/FxLiteView.h"/>
           <FILE id="mGa2kJ" name="FxProView.cpp" compile="1" resource="0" file="Source/GUI/FxProView.cpp"/>
           <FILE id="IElYx2" name="FxProView.h" compile="0" resource="0" file="Source/GUI/FxProView.h"/>
-          <FILE id="zOgvhq" name="FxView.h" compile="0" resource="0" file="Source/GUI/FxView.h"/>
         </GROUP>
         <GROUP id="{1A4CB6D4-AC3C-F275-3031-1CBADB1439D6}" name="Dialogs">
-          <FILE id="GLoltX" name="FxPresetImportDialog.cpp" compile="1" resource="0"
-                file="Source/GUI/FxPresetImportDialog.cpp"/>
-          <FILE id="gZpHY4" name="FxPresetImportDialog.h" compile="0" resource="0"
-                file="Source/GUI/FxPresetImportDialog.h"/>
-          <FILE id="tRv7tW" name="FxPresetExportDialog.cpp" compile="1" resource="0"
-                file="Source/GUI/FxPresetExportDialog.cpp"/>
-          <FILE id="CNLuUQ" name="FxPresetExportDialog.h" compile="0" resource="0"
-                file="Source/GUI/FxPresetExportDialog.h"/>
           <FILE id="ThbgoU" name="FxSettingsDialog.cpp" compile="1" resource="0"
                 file="Source/GUI/FxSettingsDialog.cpp"/>
           <FILE id="vERb0s" name="FxSettingsDialog.h" compile="0" resource="0"

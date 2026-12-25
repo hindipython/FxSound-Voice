@@ -300,31 +300,13 @@
     <ClCompile Include="..\Source\GUI\FxDrawable.cpp">
       <Filter>FxSound\Source\GUI\Components</Filter>
     </ClCompile>
-    <ClCompile Include="..\Source\GUI\FxAudioControls.cpp">
-      <Filter>FxSound\Source\GUI\Components</Filter>
-    </ClCompile>
     <ClCompile Include="..\Source\GUI\FxOutputPreference.cpp">
-      <Filter>FxSound\Source\GUI\Components</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Source\GUI\FxAudioSlider.cpp">
-      <Filter>FxSound\Source\GUI\Components</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Source\GUI\FxBalanceSlider.cpp">
-      <Filter>FxSound\Source\GUI\Components</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Source\GUI\FxPresetNameEditor.cpp">
       <Filter>FxSound\Source\GUI\Components</Filter>
     </ClCompile>
     <ClCompile Include="..\Source\GUI\FxHotkeyLabel.cpp">
       <Filter>FxSound\Source\GUI\Components</Filter>
     </ClCompile>
     <ClCompile Include="..\Source\GUI\FxLanguage.cpp">
-      <Filter>FxSound\Source\GUI\Components</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Source\GUI\FxVisualizer.cpp">
-      <Filter>FxSound\Source\GUI\Components</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Source\GUI\FxEqualizer.cpp">
       <Filter>FxSound\Source\GUI\Components</Filter>
     </ClCompile>
     <ClCompile Include="..\Source\GUI\FxNotification.cpp">
@@ -336,26 +318,11 @@
     <ClCompile Include="..\Source\GUI\FxComboBox.cpp">
       <Filter>FxSound\Source\GUI\Components</Filter>
     </ClCompile>
-    <ClCompile Include="..\Source\GUI\FxPowerButton.cpp">
-      <Filter>FxSound\Source\GUI\Components</Filter>
-    </ClCompile>
     <ClCompile Include="..\Source\GUI\FxSystemTrayView.cpp">
-      <Filter>FxSound\Source\GUI\Views</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Source\GUI\FxView.cpp">
-      <Filter>FxSound\Source\GUI\Views</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Source\GUI\FxLiteView.cpp">
       <Filter>FxSound\Source\GUI\Views</Filter>
     </ClCompile>
     <ClCompile Include="..\Source\GUI\FxProView.cpp">
       <Filter>FxSound\Source\GUI\Views</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Source\GUI\FxPresetImportDialog.cpp">
-      <Filter>FxSound\Source\GUI\Dialogs</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Source\GUI\FxPresetExportDialog.cpp">
-      <Filter>FxSound\Source\GUI\Dialogs</Filter>
     </ClCompile>
     <ClCompile Include="..\Source\GUI\FxSettingsDialog.cpp">
       <Filter>FxSound\Source\GUI\Dialogs</Filter>
@@ -1694,31 +1661,13 @@
     <ClInclude Include="..\Source\GUI\FxDrawable.h">
       <Filter>FxSound\Source\GUI\Components</Filter>
     </ClInclude>
-    <ClInclude Include="..\Source\GUI\FxAudioControls.h">
-      <Filter>FxSound\Source\GUI\Components</Filter>
-    </ClInclude>
     <ClInclude Include="..\Source\GUI\FxOutputPreference.h">
-      <Filter>FxSound\Source\GUI\Components</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Source\GUI\FxAudioSlider.h">
-      <Filter>FxSound\Source\GUI\Components</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Source\GUI\FxBalanceSlider.h">
-      <Filter>FxSound\Source\GUI\Components</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Source\GUI\FxPresetNameEditor.h">
       <Filter>FxSound\Source\GUI\Components</Filter>
     </ClInclude>
     <ClInclude Include="..\Source\GUI\FxHotkeyLabel.h">
       <Filter>FxSound\Source\GUI\Components</Filter>
     </ClInclude>
     <ClInclude Include="..\Source\GUI\FxLanguage.h">
-      <Filter>FxSound\Source\GUI\Components</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Source\GUI\FxVisualizer.h">
-      <Filter>FxSound\Source\GUI\Components</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Source\GUI\FxEqualizer.h">
       <Filter>FxSound\Source\GUI\Components</Filter>
     </ClInclude>
     <ClInclude Include="..\Source\GUI\FxNotification.h">
@@ -1730,26 +1679,11 @@
     <ClInclude Include="..\Source\GUI\FxComboBox.h">
       <Filter>FxSound\Source\GUI\Components</Filter>
     </ClInclude>
-    <ClInclude Include="..\Source\GUI\FxPowerButton.h">
-      <Filter>FxSound\Source\GUI\Components</Filter>
-    </ClInclude>
     <ClInclude Include="..\Source\GUI\FxSystemTrayView.h">
-      <Filter>FxSound\Source\GUI\Views</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Source\GUI\FxLiteView.h">
       <Filter>FxSound\Source\GUI\Views</Filter>
     </ClInclude>
     <ClInclude Include="..\Source\GUI\FxProView.h">
       <Filter>FxSound\Source\GUI\Views</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Source\GUI\FxView.h">
-      <Filter>FxSound\Source\GUI\Views</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Source\GUI\FxPresetImportDialog.h">
-      <Filter>FxSound\Source\GUI\Dialogs</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Source\GUI\FxPresetExportDialog.h">
-      <Filter>FxSound\Source\GUI\Dialogs</Filter>
     </ClInclude>
     <ClInclude Include="..\Source\GUI\FxSettingsDialog.h">
       <Filter>FxSound\Source\GUI\Dialogs</Filter>

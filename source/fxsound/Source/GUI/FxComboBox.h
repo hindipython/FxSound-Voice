@@ -31,17 +31,16 @@ public:
 
     std::function<void()> onShowPopup;
 
-	void highlightText(bool highlight);
     bool getError();
     void setError(bool enable);
-    void setButton(DrawableButton* button);
-    DrawableButton* getButton() const;
 
 private:
     bool error_;
-    DrawableButton* button_;
 
     void showPopup() override;
+    // The look depends on the mouse. The text label passes its events here too
+    void mouseEnter(const MouseEvent&) override { repaint(); }
+    void mouseExit(const MouseEvent&) override { repaint(); }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FxComboBox)
 };

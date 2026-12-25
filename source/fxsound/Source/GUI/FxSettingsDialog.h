@@ -26,8 +26,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "FxTheme.h"
 #include "FxHotkeyLabel.h"
 #include "FxLanguage.h"
-#include "FxAudioSlider.h"
-#include "FxBalanceSlider.h"
 #include "FxOutputPreference.h"
 
 //==============================================================================

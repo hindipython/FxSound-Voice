@@ -145,7 +145,7 @@ cat > "$W/obj/app.manifest" <<'EOF'
 EOF
 ( cat "$W/src/fxsound/Project/resources.rc"; printf '\n1 24 "app.manifest"\n' ) > "$W/obj/app.rc"
 cp "$W"/src/fxsound/Project/*.ico "$W/obj/"
-( cd "$W/obj" && "$T-windres" app.rc -O coff -o app_rc.o )
+( cd "$W/obj" && "$T-windres" -I "$R/fxsound/Project" app.rc -O coff -o app_rc.o )
 
 # "#pragma comment(lib)" names in the sources use Windows casing
 for n in DbgHelp Dwrite D2d1 DXGI D3D11 DComp OpenGL32; do ln -sf "$TOOLS/llvm/x86_64-w64-mingw32/lib/lib${n,,}.a" "$W/libs/lib$n.a"; done
@@ -161,7 +161,7 @@ rm -f "$W/libs/libfxengine.a"; "$T-ar" rcs "$W/libs/libfxengine.a" "$W"/obj/dsp_
 # Installer: one exe with the program, the presets and the signed driver of FxSound LLC inside
 S="$W/setup"; rm -rf "$S"; mkdir -p "$S/p/Factsoft"
 cp "$W/FxSound.exe" "$HERE/readme.txt" "$S/p/"; cp "$R/LICENSE" "$S/p/LICENSE.txt"; cp -r "$HERE/driver" "$S/p/Driver"
-cp "$R"/Installer/Resources/Factsoft/[0-9]*.fac "$R/linux/app/presets/Movie Voice.fac" "$S/p/Factsoft/"
+cp "$R"/Installer/Resources/Factsoft/[0-9]*.fac "$R"/bin/BonusPresets/*.fac "$R/linux/app/presets/Movie Voice.fac" "$S/p/Factsoft/"
 cp "$HERE"/{setup.cpp,setup.rc,m.xml,i.ico} "$S/"; cd "$S"; "$T-windres" setup.rc setup.o
 "$T-clang++" -O2 -Wall -static -municode -fms-extensions "-I$R/audiopassthru/include" -mwindows -DUNICODE -D_WIN32_WINNT=0x0A00 -s setup.cpp setup.o \
   -o "$HERE/FxSound-Voice-$VERSION.exe" -lole32 -loleaut32 -luuid -lshell32 -ladvapi32 -luser32 -lsetupapi -lnewdev -lcfgmgr32

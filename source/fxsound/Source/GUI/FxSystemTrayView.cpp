@@ -224,114 +224,31 @@ void FxSystemTrayView::addIcon()
     setVisible(true);
 }
 
+// The menu of the Linux version and "Settings": start with Windows, hotkeys, notifications
 void FxSystemTrayView::showContextMenu()
-{    
-    PopupMenu context_menu;
+{
+    auto& model = FxModel::getModel();
 
     PopupMenu preset_menu;
-    PopupMenu theme_menu;
-
-    FxController::getInstance().checkDeviceChanges();
-
-    auto id = PRESET_MENU_ID_START;
-    auto count = FxModel::getModel().getPresetCount();
-    auto user_preset_start = FxModel::getModel().getUserPresetStart();
-    for (auto i = 0; i < count; i++)
+    for (auto i = 0; i < model.getPresetCount(); i++)
     {
-        auto preset = FxModel::getModel().getPreset(i);
-        PopupMenu::Item menu_item(preset.modified ? preset.label() + L" *" : preset.label());
-        menu_item.setID(id);
-        if (id - PRESET_MENU_ID_START == FxModel::getModel().getSelectedPreset())
-        {
-            menu_item.setTicked(true);
-        }
-
-        if (i == user_preset_start)
-        {
-            preset_menu.addSeparator();
-        }
-
-        auto handler = [preset = id]() {
-            FxController::getInstance().setPreset(preset - PRESET_MENU_ID_START);
-        };
-        menu_item.setAction(handler);
-
-        preset_menu.addItem(menu_item);
-        id++;
+        preset_menu.addItem(model.getPreset(i).label(), true, i == model.getSelectedPreset(), [i]() { FxController::getInstance().setPreset(i); });
     }
-   
-    auto openClicked = []() {
-        FxController::getInstance().showMainWindow();
-    };
 
-    auto powerClicked = []() {
-        FxController::getInstance().setPowerState(!FxModel::getModel().getPowerState());
-    };
-
-    auto settingsClicked = []() {
+    PopupMenu context_menu;
+    context_menu.addItem(FxLanguage::text("tray.show"), []() { FxController::getInstance().showMainWindow(); });
+    context_menu.addItem(FxLanguage::text("tray.onoff"), !SysInfo::isRemoteSession(), model.getPowerState(),
+        []() { FxController::getInstance().setPowerState(!FxModel::getModel().getPowerState()); });
+    context_menu.addSubMenu(FxLanguage::text("tray.presets"), preset_menu);
+    context_menu.addItem(TRANS("Settings"), []() {
         auto* settings_dialog = new FxSettingsDialog();
         settings_dialog->enterModalState(true, ModalCallbackFunction::create([](int)
             {
                 FxController::getInstance().refreshOutputList();
             }), true);
-    };
-
-    auto darkModeClicked = []() {
-        FxController::getInstance().setThemeMode(FxThemeMode::Dark);
-        };
-
-    auto lightModeClicked = []() {
-        FxController::getInstance().setThemeMode(FxThemeMode::Light);
-        };
-
-    auto alwaysOnTopClicked = []() {
-        auto& controller = FxController::getInstance();
-        controller.setAlwaysOnTop(!controller.isAlwaysOnTop());
-    };
-
-    auto donateClicked = []() {
-        URL url("https://www.paypal.com/donate/?hosted_button_id=JVNQGYXCQ2GPG");
-        url.launchInDefaultBrowser();
-    };
-
-    auto exitClicked = []() {
-        FxController::getInstance().exit();
-    };
-
-    theme_menu.addItem(TRANS("Dark"), true, FxTheme::getThemeMode() == FxThemeMode::Dark, darkModeClicked);
-    theme_menu.addItem(TRANS("Light"), true, FxTheme::getThemeMode() == FxThemeMode::Light, lightModeClicked);
-
-    PopupMenu::Item open(TRANS("Open"));
-    PopupMenu::Item power;
-    PopupMenu::Item settings(TRANS("Settings"));
-    PopupMenu::Item donate(TRANS("Donate"));
-    PopupMenu::Item exit(TRANS("Exit"));
-
-    open.setID(MENU_ID_OPEN);
-    open.setAction(openClicked);
-    power.text = FxModel::getModel().getPowerState() ? String(TRANS("Turn Off")) : String(TRANS("Turn On"));    
-    power.setID(MENU_ID_POWER);
-    power.setAction(powerClicked);
-    power.setEnabled(!SysInfo::isRemoteSession());
-    settings.setID(MENU_ID_SETTINGS);
-    settings.setAction(settingsClicked);
-    donate.setID(MENU_ID_DONATE);
-    donate.setAction(donateClicked);
-    exit.setID(MENU_ID_EXIT);
-    exit.setAction(exitClicked);
-
-    context_menu.addItem(open);
-    context_menu.addItem(power);
-    if (FxModel::getModel().getPowerState())
-    {
-        context_menu.addSubMenu(TRANS("Preset Select"), preset_menu);
-    }
-    addOutputDeviceMenu(&context_menu);
-    context_menu.addItem(settings);
-    context_menu.addSubMenu(TRANS("Theme"), theme_menu);
-    context_menu.addItem(TRANS("Always On Top"), true, FxController::getInstance().getMainWindow()->isAlwaysOnTop(), alwaysOnTopClicked);
-    context_menu.addItem(donate);
-    context_menu.addItem(exit);
+    });
+    context_menu.addSeparator();
+    context_menu.addItem(FxLanguage::text("tray.quit"), []() { FxController::getInstance().exit(); });
 
     HWND hWnd = (HWND)getWindowHandle();
 
@@ -342,58 +259,6 @@ void FxSystemTrayView::showContextMenu()
         .withTargetComponent(this)
         .withMousePosition()
         .withDeletionCheck(*this));
-}
-
-void FxSystemTrayView::addOutputDeviceMenu(PopupMenu* context_menu)
-{
-    PopupMenu output_menu;
-    PopupMenu* menu;
-
-    auto output_devices = FxModel::getModel().getOutputDevices();
-    auto num_outputs = output_devices.size();
-    if (num_outputs > 5)
-    {
-        menu = &output_menu;
-    }
-    else
-    {
-        menu = context_menu;
-        menu->addSeparator();
-        menu->addSectionHeader(TRANS("Playback Device Select"));
-    }
-
-    auto id = OUTPUT_MENU_ID_START;
-    for (auto device : output_devices)
-    {
-        PopupMenu::Item menu_item(getTruncatedText(device.deviceFriendlyName.c_str(), 30));
-        menu_item.setID(id);
-        if (device.deviceNumChannel < 2)
-        {
-            menu_item.setEnabled(false);
-        }
-
-        if (id - OUTPUT_MENU_ID_START == FxModel::getModel().getSelectedOutputIndex())
-        {
-            menu_item.setTicked(true);
-        }
-
-        auto handler = [output = id]() {
-            FxController::getInstance().setOutput(output - OUTPUT_MENU_ID_START);
-            };
-        menu_item.setAction(handler);
-
-        menu->addItem(menu_item);
-        id++;
-    }
-
-    if (num_outputs > 5)
-    {
-        context_menu->addSubMenu(TRANS("Playback Device Select"), output_menu);
-    }
-    else
-    {
-        menu->addSeparator();
-    }
 }
 
 void FxSystemTrayView::showNotification()
@@ -430,18 +295,6 @@ void FxSystemTrayView::showNotification()
 
             Shell_NotifyIcon(NIM_MODIFY, &nid);
         }
-    }
-}
-
-String FxSystemTrayView::getTruncatedText(const String& text, int max_length)
-{
-    if (text.length() <= max_length)
-        return text;
-    else
-    {
-        const String ellipsis = "...";
-        int trunc_length = (text.length() - max_length) + ellipsis.length();
-        return text.dropLastCharacters(trunc_length) + ellipsis;
     }
 }
 

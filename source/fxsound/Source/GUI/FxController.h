@@ -25,7 +25,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <functional>
 #include "FxModel.h"
 #include "FxTheme.h"
-#include "FxAudioControls.h"
 #include "../Source/Utils/Settings/Settings.h"
 #include "../Source/Utils/Settings/DeviceConfig.h"
 #include "AudioPassthru.h"
@@ -35,15 +34,16 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 using namespace FxSound;
 
 class FxMainWindow;
-class FxWindow;
 class FxSystemTrayView;
 
-enum ViewType { Lite = 1, Pro = 2 };
+struct FxEffects
+{
+	enum EffectType { Fidelity=0, Ambience=1, Surround=2, DynamicBoost=3, Bass=4, Voice=5, Front=6, Back=7, NumEffects=8 }; // Same values as DfxDsp::Effect
+};
 
 class FxController : public Timer, public DeletedAtShutdown, private AudioPassthruCallback
 {
 public:
-    static constexpr int NUM_SPECTRUM_BANDS = 10;
 	static constexpr int DEFAULT_NUM_EQ_BANDS = 10;
 	static constexpr float DEFAULT_NORMALIZATION = 0.0f;
 	static constexpr float DEFAULT_VOLUME_LEVELING = 0.0f;
@@ -75,20 +75,20 @@ public:
 	void printStatus();
 	static File getStatusFile();
 
-	void showView();
-	void switchView();
-	ViewType getCurrentView();
 	void hideMainWindow();
 	void showMainWindow();
     bool isMainWindowVisible();
-	void setMenuClicked(bool clicked);
-	FxWindow* getMainWindow();
 	Point<int> getSystemTrayWindowPosition(int width, int height);
 	bool exit();
 
 	void setPowerState(bool power_state);
-    bool setPreset(const String& preset_name, bool notify = true);
-	bool setPreset(int preset_index, bool notify=true);
+	bool isDefaultOutput() const;
+	void setDefaultOutput(bool is_default);
+    bool setPreset(const String& preset_name, bool notify = true, bool restore = false);
+	bool setPreset(int preset_index, bool notify=true, bool restore=false);
+	void resetToDefault();
+	bool isOutputAuto() const;
+	void chooseOutput(int output);
 	void setOutput(const String output_device_id, bool notify=true);
 	void setOutput(int output, bool notify=true);
     
@@ -101,8 +101,6 @@ public:
 	void deletePreset();
 	void undoPreset();
 	void resetPresets();
-    void exportPresets(const Array< FxModel::Preset>& presets, std::function<void (bool)> onComplete);
-    bool importPresets(const Array<File>& preset_files, StringArray& imported_presets, StringArray& skipped_presets);
 
 	float getEffectValue(FxEffects::EffectType effect);
 	void setEffectValue(FxEffects::EffectType effect, float value);
@@ -125,7 +123,6 @@ public:
     bool getDefaultEqBandFrequency(int band_num, float* freq);
 	float getEqBandBoostCut(int band_num);
 	void setEqBandBoostCut(int band_num, float boost);
-    void getSpectrumBandValues(Array<float>& band_values);
 
 	void enableHotkeys(bool enable);
 	bool getHotkey(String cmdKey, int& mod, int& vk);
@@ -143,12 +140,6 @@ public:
     void setOutputName(const String& output_device_name);
     bool isNewOutputPrioritized();
     void setNewOutputPrioritized(bool prioritize_new_devices);
-
-	FxThemeMode getThemeMode();
-	void setThemeMode(FxThemeMode mode);
-
-	bool isAlwaysOnTop();
-	void setAlwaysOnTop(bool always_on_top);
 
 	bool isLaunchOnStartup();
 	void setLaunchOnStartup(bool launch_on_startup);
@@ -256,6 +247,9 @@ private:
 	void sortByDeviceConfigPriority(std::vector<SoundDevice>& devices);
 
 	void powerOn(bool on);
+	bool isRouted();
+	void applyLoadedPreset();
+	void setAsideOldMoviePreset();
 
 	String getAutoSavePath() const;
     String getAutoSavePresetPath(const String& preset_name) const;
@@ -282,7 +276,6 @@ private:
 	FxSound::Settings settings_;
 	uint32_t device_count_;
 	std::unique_ptr<FileLogger> file_logger_;
-	ViewType view_;
     String language_;
 	bool dfx_enabled_;
 	bool authenticated_;
@@ -303,7 +296,8 @@ private:
 	bool hdmi_reconnect_pending_;	// HDMI output lost, waiting for it to reconnect
 	std::vector<SoundDevice> active_output_devices_;
 	std::vector<SoundDevice> output_devices_;
-	bool always_on_top_;
+	bool default_output_;
+	bool output_auto_;
     bool hide_help_tooltips_;
 	bool hide_notifications_;
 	bool auto_updates_;
@@ -320,7 +314,6 @@ private:
 	int fast_ticks_ = 0;
 
 	bool minimize_tip_;
-	bool survey_tip_;
 	int max_user_presets_;
 
 	DWORD session_id_;

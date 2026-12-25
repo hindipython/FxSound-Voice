@@ -22,9 +22,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "FxComboBox.h"
 
 const uint32 FxTheme::theme_colors_[FxThemeMode::NumModes][FxColor::NumColors] =
-{ { 0x181818, 0x181818, 0x383838, 0x2b2b2b, 0xb1b1b1, 0x000000, 0xffffff, 0x0c0c0c, 0xffffff,
-	0x000000, 0xd51535, 0xe63462, 0x7f7f7f, 0x009cdd, 0xd51535, 0x0f0f0f, 0xe33250, 0xf7546f,
-	0xd51535, 0xfe566a, 0xef4b65, 0x742834, 0xf3f3f3, 0x414141, 0x000000, 0xb1b1b1, 0xe63462 },
+// The first row has the colours of the Linux window
+{ { 0x303744, 0x303744, 0x3a404d, 0x484f5a, 0xeceff4, 0x3a404d, 0xeceff4, 0x81a1c1, 0xeceff4,
+	0x3a404d, 0x3a404d, 0x81a1c1, 0xc1c3c7, 0x81a1c1, 0xbf616a, 0x2b313c, 0x81a1c1, 0x8facc8,
+	0x81a1c1, 0x8facc8, 0x81a1c1, 0x454f63, 0x6e737c, 0x484f5a, 0x2b313c, 0x484f5a, 0x81a1c1 },
 
   { 0xf5f5f5, 0xf5f5f5, 0xc7c7c7, 0xfafafa, 0x4e4e4e, 0xffffff, 0x000000, 0xe0e0e0, 0x000000,
 	0xd7d7d7, 0x1ac1ff, 0x23b6eb, 0x7f7f7f, 0x009cdd, 0xd51535, 0xe0e0e0, 0x0a4d66, 0x53ccff,
@@ -90,6 +91,10 @@ void FxTheme::init()
 	setColour(CaretComponent::ColourIds::caretColourId, Colour(FXCOLOR(DefaultText)).withAlpha(1.0f));
 	setColour(PopupMenu::ColourIds::backgroundColourId, Colour(FXCOLOR(DefaultFill)).withAlpha(1.0f));
 	setColour(PopupMenu::ColourIds::highlightedBackgroundColourId, Colour(FXCOLOR(ImageButton)).withAlpha(1.0f));
+	setColour(PopupMenu::ColourIds::highlightedTextColourId, Colour(FXCOLOR(WindowBackground)).withAlpha(1.0f));
+	setColour(TooltipWindow::ColourIds::backgroundColourId, Colour(FXCOLOR(PanelBackground)).withAlpha(1.0f));
+	setColour(TooltipWindow::ColourIds::outlineColourId, Colour(FXCOLOR(Outline)).withAlpha(1.0f));
+	setColour(TooltipWindow::ColourIds::textColourId, Colour(FXCOLOR(DefaultText)).withAlpha(1.0f));
 	setColour(Slider::ColourIds::rotarySliderOutlineColourId, Colour(FXCOLOR(SliderTrack)).withAlpha(0.2f));
 	setColour(Slider::ColourIds::rotarySliderFillColourId, Colour(FXCOLOR(SliderTrack)).withAlpha(1.0f));
 	setColour(ScrollBar::thumbColourId, Colour(FXCOLOR(SliderTrack)).withAlpha(1.0f));
@@ -125,72 +130,60 @@ Font FxTheme::getComboBoxFont(ComboBox& box)
 #if JUCE_MAJOR_VERSION >= 8
 	if (box.getHeight() <= 30)
 		return Font(FontOptions(font_600_).withHeight(12.5f));
-    else
-		return Font(FontOptions(font_600_).withHeight(15.0f));
 #else
 	if (box.getHeight() <= 30)
 		return Font(font_600_).withHeight(14.0f);
-	else
-		return Font(font_600_).withHeight(17.0f);
 #endif
+	return getWindowFont();
 }
 
 void FxTheme::positionComboBoxText(ComboBox& box, Label& label)
 {
 	label.setMinimumHorizontalScale(1.0);
 	LookAndFeel_V4::positionComboBoxText(box, label);
-	label.setBounds(label.getBounds().withX(5).withRight(box.getWidth() - 37));
+	label.setBounds(label.getBounds().withX(5).withRight(box.getWidth() - 27));
 
-	// Leave room for the optional button drawn left of the drop down arrow
-	auto fx_box = dynamic_cast<FxComboBox*>(&box);
-	if (fx_box != nullptr && fx_box->getButton() != nullptr)
-	{
-		label.setBounds(label.getBounds().withRight(box.getWidth() - 37 - COMBOBOX_BUTTON_SIZE - COMBOBOX_BUTTON_MARGIN));
-	}
+}
+
+// Rounded, with a light line along the upper edge
+static void drawControl(Graphics& g, Rectangle<float> bounds, Colour colour)
+{
+	auto corner = bounds.getHeight() * 10.0f / 36.0f;
+	g.setColour(colour);
+	g.fillRoundedRectangle(bounds, corner);
+
+	Graphics::ScopedSaveState state(g);
+	g.reduceClipRegion(bounds.withHeight(corner).getSmallestIntegerContainer());
+	g.setColour(colour.brighter(0.1f));
+	g.drawRoundedRectangle(bounds.reduced(0.5f), corner, 1.0f);
+}
+
+void FxTheme::drawButtonBackground(Graphics& g, Button& button, const Colour& colour, bool highlighted, bool down)
+{
+	auto alpha = button.isEnabled() ? 1.0f : 0.5f;
+	drawControl(g, button.getLocalBounds().toFloat(), (down ? colour.darker(0.2f) : highlighted ? colour.brighter(0.1f) : colour).withMultipliedAlpha(alpha));
 }
 
 void FxTheme::drawComboBox(Graphics& g, int width, int height, bool,
 							int, int, int, int, ComboBox& box)
 {
-	auto cornerSize = (float) height / 5;
-	Rectangle<int> boxBounds(0, 0, width, height);
-
-	g.setColour(box.findColour(ComboBox::backgroundColourId));
-	g.fillRoundedRectangle(boxBounds.toFloat(), cornerSize);
-
-	if (box.hasKeyboardFocus(true))
-	{
-		g.setColour(box.findColour(ComboBox::focusedOutlineColourId));
-		g.drawRoundedRectangle(boxBounds.toFloat().reduced(0.5f, 0.5f), cornerSize, 1.0f);
-	}
-	else
-	{
-		g.setColour(box.findColour(ComboBox::outlineColourId));
-		g.drawRoundedRectangle(boxBounds.toFloat().reduced(0.5f, 0.5f), cornerSize, 1.0f);
-	}
-	
-	int margin = 32;
-	if (width <= 150)
-        margin = 24;
-
-	g.setColour(box.findColour(ComboBox::arrowColourId).withAlpha((box.isEnabled() ? 1.0f : 0.2f)));
-	if (box.isEnabled())
-	{
-		if (box.isMouseOver())
-			drop_down_arrow_hover_->drawWithin(g, Rectangle<float>(static_cast<float>(width - margin), 0.0f, 12.0f, static_cast<float>(height)), { RectanglePlacement::centred }, 1.0f);
-		else
-			drop_down_arrow_->drawWithin(g, Rectangle<float>(static_cast<float>(width - margin), 0.0f, 12.0f, static_cast<float>(height)), { RectanglePlacement::centred }, 1.0f);
-	}
-    else
-        drop_down_arrow_grey_->drawWithin(g, Rectangle<float>(static_cast<float>(width - margin), 0.0f, 12.0f, static_cast<float>(height)), { RectanglePlacement::centred }, 1.0f);
+	auto bounds = Rectangle<int>(width, height).toFloat();
+	auto background = box.findColour(ComboBox::backgroundColourId);
+	drawControl(g, bounds, box.isMouseOver(true) && box.isEnabled() ? background.brighter(0.1f) : background);
 
 	auto fx_box = dynamic_cast<FxComboBox*>(&box);
-	if (fx_box != nullptr && fx_box->getButton() != nullptr)
+	if (fx_box != nullptr && fx_box->getError())
 	{
-		auto button = fx_box->getButton();
-		button->setBounds(width - margin - COMBOBOX_BUTTON_MARGIN - COMBOBOX_BUTTON_SIZE, (height - COMBOBOX_BUTTON_SIZE) / 2, COMBOBOX_BUTTON_SIZE, COMBOBOX_BUTTON_SIZE);
-		button->setVisible(!box.isPopupActive());
+		g.setColour(Colour(FXCOLOR(InvalidTextBorder)).withAlpha(1.0f));
+		g.drawRoundedRectangle(bounds.reduced(0.5f), bounds.getHeight() * 10.0f / 36.0f, 1.0f);
 	}
+
+	Path arrow;
+	auto centre = bounds.getCentreY();
+	auto right = bounds.getRight() - (height > 30 ? 13.0f : 10.0f);
+	arrow.addTriangle(right - 10.0f, centre - 2.5f, right, centre - 2.5f, right - 5.0f, centre + 2.5f);
+	g.setColour(box.findColour(ComboBox::textColourId).withMultipliedAlpha(box.isEnabled() ? 1.0f : 0.4f));
+	g.fillPath(arrow);
 }
 
 void FxTheme::drawComboBoxTextWhenNothingSelected(Graphics& g, ComboBox& box, Label& label)
@@ -208,80 +201,48 @@ void FxTheme::drawComboBoxTextWhenNothingSelected(Graphics& g, ComboBox& box, La
 		label.getMinimumHorizontalScale());
 }
 
+// As Gtk.Scale in the Linux version. The property "mark" adds a line at 0, and the thumb then points to it
 void FxTheme::drawLinearSlider(Graphics& g, int x, int y, int width, int height,
-								float sliderPos, float minSliderPos, float maxSliderPos,
-								const Slider::SliderStyle style, Slider& slider)
+								float slider_pos, float, float, const Slider::SliderStyle, Slider& slider)
 {
-	if (style == Slider::LinearVertical)
+	auto bounds = Rectangle<int>(x, y, width, height).toFloat();
+	auto horizontal = slider.isHorizontal();
+	auto marked = slider.getProperties().contains("mark");
+	auto alpha = slider.isEnabled() ? 1.0f : 0.5f;
+	auto line = bounds.withSizeKeepingCentre(horizontal ? bounds.getWidth() : 2.0f, horizontal ? 2.0f : bounds.getHeight());
+	auto centre = horizontal ? Point<float>(slider_pos, bounds.getCentreY()) : Point<float>(bounds.getCentreX(), slider_pos);
+	auto accent = Colour(FXCOLOR(SliderTrack)).withAlpha(alpha);
+	auto grey = Colour(FXCOLOR(VerticalSliderLow)).withAlpha(alpha);
+
+	g.setColour(grey);
+	g.fillRect(line);
+	g.setColour(accent);
+	g.fillRect(horizontal ? line.withRight(slider_pos) : line.withTop(slider_pos));
+
+	auto radius = static_cast<float>(SLIDER_THUMB_RADIUS);
+	auto outer = Colour(marked ? 0x3c3c3c : FXCOLOR(EqEnd)).withAlpha(1.0f);
+	auto inner = marked ? Colour(0x67a8f8).withAlpha(alpha) : accent;
+	if (marked)
 	{
-		float dash_lengths[] = { 5, 2 };
-
-		auto radius = static_cast<float>(getSliderThumbRadius(slider));
-
-        Colour colour1;
-        colour1 = Colour(FXCOLOR(SliderTrack)).withAlpha(0.4f);
-        Colour colour2;
-        colour2 = Colour(FXCOLOR(VerticalSliderLow)).withAlpha(0.4f);
-
-        if (!slider.isEnabled())
-        {
-            colour1 = colour1.withSaturation(0.0);
-            colour2 = colour2.withSaturation(0.0);
-        }
-
-		g.setGradientFill(ColourGradient(colour1, { 0, 0 }, colour2, { 0, (float)height }, false));
-		g.drawDashedLine(Line<float>(static_cast<float>(x+width/2), static_cast<float>(y), static_cast<float>(x+width/2), static_cast<float>(y+height)), dash_lengths, _countof(dash_lengths), 1.0f);
-
-        if (slider.isEnabled())
-		    slider_thumb_->drawWithin(g, Rectangle<float>(static_cast<float>(x + width / 2) - radius, sliderPos - radius, radius * 2, radius * 2), {RectanglePlacement::centred}, 1.0f);
-        else
-            slider_thumb_grey_->drawWithin(g, Rectangle<float>(static_cast<float>(x + width / 2) - radius, sliderPos - radius, radius * 2, radius * 2), { RectanglePlacement::centred }, 1.0f);
-
-        if (slider.getThumbBeingDragged() >= 0 || slider.hasKeyboardFocus(true))
-        {
-            Colour colour = Colour(FXCOLOR(SliderHighlight)).withAlpha(0.1f);
-            g.setFillType(colour);
-            g.fillRoundedRectangle(juce::Rectangle<float>(static_cast<float>(x + (width - SLIDER_THUMB_RADIUS*4) / 2), static_cast<float>(y), static_cast<float>(SLIDER_THUMB_RADIUS * 4), static_cast<float>(height)).expanded(0, SLIDER_THUMB_RADIUS), 20);
-        }
+		auto zero = std::floor((float)slider.getPositionOfValue(0.0)) + 0.0f;
+		g.setColour(grey);
+		g.fillRect(horizontal ? Rectangle<float>(zero, centre.y + 8.0f, 1.0f, 8.0f) : Rectangle<float>(centre.x - 16.0f, zero, 8.0f, 1.0f));
 	}
-	else if (style == Slider::LinearHorizontal)
+	if (slider.isMouseButtonDown())
 	{
-		auto radius = static_cast<float>(getSliderThumbRadius(slider));
-
-        Colour colour = Colour(FXCOLOR(SliderTrack)).withAlpha(0.2f);
-        if (!slider.isEnabled())
-        {
-            colour = colour.withSaturation(0.0);
-        }
-
-		g.setFillType(colour);
-		g.fillRoundedRectangle(static_cast<float>(x), static_cast<float>(y+(height-3)/2), static_cast<float>(width), 3.0f, 5.6f);
-
-        colour = Colour(FXCOLOR(SliderTrack)).withAlpha(1.0f);
-        if (!slider.isEnabled())
-        {
-            colour = colour.withSaturation(0.0);
-        }
-
-		g.setFillType(colour);
-		g.fillRoundedRectangle(static_cast<float>(x), static_cast<float>(y+(height-3)/2), sliderPos, 3.0f, 5.6f);
-
-        if (slider.isEnabled())
-		    slider_thumb_->drawWithin(g, Rectangle<float>(sliderPos - radius, static_cast<float>(y + height / 2) - radius, radius * 2.0f, radius * 2.0f), { RectanglePlacement::centred }, 1.0f);
-        else
-            slider_thumb_grey_->drawWithin(g, Rectangle<float>(sliderPos - radius, static_cast<float>(y + height / 2) - radius, radius * 2.0f, radius * 2.0f), { RectanglePlacement::centred }, 1.0f);
-	
-		if (slider.hasKeyboardFocus(true))
-		{
-			Colour fill_colour = Colour(FXCOLOR(SliderHighlight)).withAlpha(0.1f);
-			g.setFillType(fill_colour);
-			g.fillRoundedRectangle(juce::Rectangle<int>(x, y, width, height).expanded(SLIDER_THUMB_RADIUS/2, SLIDER_THUMB_RADIUS/2).toFloat(), static_cast<float>(height + SLIDER_THUMB_RADIUS));
-		}
+		g.setColour(Colours::white.withAlpha(0.12f));
+		g.fillEllipse(Rectangle<float>(radius * 3.2f, radius * 3.2f).withCentre(centre));
 	}
-	else
-	{
-		LookAndFeel_V4::drawLinearSlider(g, x, y, width, height, sliderPos, minSliderPos, maxSliderPos, style, slider);
-	}
+
+	// A circle, or a drop: a circle with one square corner turned to the mark
+	auto thumb = [&](float size, Colour colour) {
+		Path path;
+		path.addRoundedRectangle(-size, -size, size * 2.0f, size * 2.0f, size, size, true, true, true, !marked);
+		g.setColour(colour);
+		g.fillPath(path, AffineTransform::rotation(MathConstants<float>::pi * (horizontal ? 0.25f : 0.75f)).translated(centre));
+	};
+	thumb(radius, outer);
+	thumb(radius / 2.0f, inner);
 }
 
 void FxTheme::drawRotarySlider(Graphics& g, int x, int y, int width, int height, float sliderPos,
@@ -359,47 +320,22 @@ int FxTheme::getSliderThumbRadius(Slider& slider)
     }
 }
 
-Slider::SliderLayout FxTheme::getSliderLayout(Slider& slider)
-{
-	auto layout = LookAndFeel_V4::getSliderLayout(slider);
-	auto style = slider.getSliderStyle();
-
-	if (style == Slider::LinearVertical)
-	{
-		auto y = layout.sliderBounds.getY() + (SLIDER_THUMB_RADIUS*2);
-		auto height = layout.sliderBounds.getHeight() - (SLIDER_THUMB_RADIUS*2);
-		layout.sliderBounds.setY(y);
-		layout.sliderBounds.setHeight(height);
-	}
-	else if (style == Slider::LinearHorizontal)
-	{
-		auto width = layout.sliderBounds.getWidth() - (SLIDER_THUMB_RADIUS*4);
-		layout.sliderBounds.setWidth(width);
-	}
-
-	return layout;
-}
-
-void FxTheme::drawPopupMenuItem(Graphics& g, const juce::Rectangle<int>& area, bool is_separator, bool is_active,
-								bool is_highlighted, bool is_ticked, bool has_submenu, const String& text,
-								const String& shortcut_key_text, const Drawable* icon, const Colour* text_colour)
-{
-	LookAndFeel_V4::drawPopupMenuItem(g, area, is_separator, is_active, is_highlighted||is_ticked, is_ticked,
-										has_submenu, text, shortcut_key_text, icon, text_colour);
-	
-	if (is_ticked)
-	{
-		g.setColour(findColour(PopupMenu::textColourId).withAlpha(1.0f));
-		g.drawRect(area.toFloat());
-	}
-}
-
 Font FxTheme::getPopupMenuFont()
 {
+	return getWindowFont();
+}
+
+// DejaVu Sans 11 pt, the font of the Linux window. Windows adds the letters that it lacks (Chinese, Japanese)
+Font FxTheme::getWindowFont()
+{
+	static const Typeface::Ptr typeface = []() {
+		auto font = FxLanguage::resource("WINDOW_FONT");
+		return Typeface::createSystemTypefaceFor(font.getData(), font.getSize());
+	}();
 #if JUCE_MAJOR_VERSION >= 8
-	return Font(FontOptions(font_600_).withHeight(15.0f));
+	return Font(FontOptions(typeface).withPointHeight(14.667f));
 #else
-	return Font(font_600_).withHeight(17.0f);
+	return Font(typeface).withPointHeight(14.667f);
 #endif
 }
 
@@ -447,6 +383,9 @@ void FxTheme::loadFont(String language)
 
 Font FxTheme::getTextButtonFont(TextButton&, int button_height)
 {
+	if (button_height >= 36)
+		return getWindowFont();
+
 #if JUCE_MAJOR_VERSION >= 8
 	return Font(FontOptions(font_600_).withHeight(jmin(14.0f, (float)button_height)));
 #else
@@ -685,13 +624,12 @@ Button* FxTheme::createDocumentWindowButton(int buttonType)
 
 TextLayout FxTheme::layoutTooltipText(const String& text, Colour colour) noexcept
 {
-    const float tooltipFontSize = 14.0f;
     const int maxToolTipWidth = 400;
 
     AttributedString s;
     s.setWordWrap(AttributedString::WordWrap::byWord);
     s.setJustification(Justification::centredLeft);
-    s.append(text, getSmallFont().withHeight(tooltipFontSize), colour);
+    s.append(text, getWindowFont(), colour);
 
     TextLayout tl;
     tl.createLayout(s, (float)maxToolTipWidth);

@@ -22,7 +22,7 @@ Values containing spaces (preset names, device names) must be wrapped in double 
 | `--rename_preset=<name>` | New preset name | Renames the currently selected user preset. `name` is sanitized first - see [Preset commands](#preset-commands). No-op if power is off, the preset has unsaved changes, the selected preset is a built-in preset, or `name` is empty after sanitizing. Exclusive with the other preset commands below. |
 | `--delete_preset` | *(flag, no value)* | Deletes the currently selected user preset. No-op if power is off or the selected preset is a built-in preset. Exclusive with the other preset commands below. |
 | `--output=<device>` | Output device's friendly name | Selects the audio output device. Must match a device name returned by Windows exactly. |
-| `--view=<1\|2>` | `1` = Lite, `2` = Full | Switches the UI between Lite and Full view. |
+| `--view=<1\|2>` | Ignored | Has no effect any more: FxSound has one window. Accepted so that old commands keep working. |
 | `--language=<code>` | Language code, e.g. `en`, `fr`, `fi` | Sets the display language. Falls back to the saved language, then the system display language, if omitted. |
 | `--num_bands=<n>` | Integer, one of `5`, `10`, `15`, `20`, `31` | Sets the number of equalizer bands. Default: `10`. |
 | `--balance=<n>` | Decimal, `-20.0`–`+20.0` | Sets the left/right stereo balance in dB. Default: `0`. |
@@ -91,10 +91,10 @@ Start FxSound minimized, with a specific preset and output device:
 fxsound.exe --preset="Bass Booster" --output="Speakers (Realtek High Definition Audio)" --run_minimized
 ```
 
-Switch a running instance to Pro view and turn power on:
+Turn power on in a running instance:
 
 ```
-fxsound.exe --view=2 --power=1
+fxsound.exe --power=1
 ```
 
 Tune the equalizer on a running instance:
