@@ -145,7 +145,7 @@ private:
 			auto& model = FxModel::getModel();
 			for (auto i = 0; i < model.getPresetCount(); i++)
 			{
-				if (model.getPreset(i).name.equalsIgnoreCase(preset_name_))
+				if (model.getPreset(i).name.equalsIgnoreCase(preset_name_) || model.getPreset(i).label().equalsIgnoreCase(preset_name_))
 				{
 					preset_status_ = Status::Invalid;
 					break;
@@ -713,7 +713,7 @@ void FxMainWindow::showMenu()
 	}
 	if (model.isPresetModified())
 	{
-		overwrite_menu_name = overwrite_menu_name + L" - " + preset.name;
+		overwrite_menu_name = overwrite_menu_name + L" - " + preset.label();
 	}
 
 	auto power_state = model.getPowerState();

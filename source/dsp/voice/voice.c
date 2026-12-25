@@ -5,8 +5,10 @@
  *   back   = input - center.
  * In 5.1/7.1 the center is FC, FL FR are front, side and rear channels are back.
  * Every part gets a fixed gain. Nothing here listens for speech or levels it: that is heard as a floating volume.
+ * The voice slider adds lifted words to the input and turns the rest down by a small fixed step. Where the sum would pass 0 dBFS the lift
+ * gives way, never the rest: that is heard as pumping.
  * shortcut: music in the center rises with the words, telling them apart needs a detector that floats.
- * A limiter guards 0 dBFS. */
+ * A limiter guards 0 dBFS when front or back are raised. */
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,14 +18,14 @@
 #define MAXB (MAXN / 2 + 1)
 #define MAXCH 8
 #define EPS 1e-12f
-#define LIFT 10.0f /* amount 1: words up, dB; at 12 the limiter already works in 17% of a loud scene */
-#define DUCK 6.0f /* amount 1: the rest down, dB */
+#define LIFT 20.0f /* amount 1: words up, dB */
+#define ROOM 2.0f /* amount 1: the rest down, dB: a steady step nobody hears as a cut */
 
 struct fxvoice {
 	unsigned rate, n, hop, bins;
 	float want[3], cur[3]; /* amount, front dB, back dB */
 	unsigned nch, pos, warm; /* warm: hops left until the delayed path is filled */
-	unsigned silent; /* hops of digital silence in the analysed channels, up to a whole frame */
+	unsigned silent; /* hops of silence in the analysed channels, up to a whole frame */
 	int live;
 	float mix; /* 0 = dry, 1 = processed */
 	float win[MAXN];
@@ -32,10 +34,12 @@ struct fxvoice {
 	unsigned short rev[MAXN];
 	float in[MAXCH][MAXN], ola[2][MAXN], out[MAXCH][MAXN / 4];
 	float pll[MAXB], prr[MAXB], plr[MAXB];
-	float words[MAXB]; /* 0..1: how much of a bin belongs to the speech band, 120 Hz .. 9 kHz */
-	float gm[MAXB], gb; /* Z' = gb Z + gm M (1 + j) */
-	float gch[MAXCH], glast[MAXCH]; /* 5.1/7.1: gains of the channels other than FC, now and one hop ago */
-	float lim, lim_up;
+	float words[MAXB]; /* 0..1: how much of a bin belongs to the speech band */
+	float lift[MAXB]; /* words[] with less of the lows: the shape of what the voice slider adds */
+	float gm[MAXB], gw[MAXB]; /* what the center gets on top of its channel gain: from front/back, from the voice slider */
+	float gch[MAXCH], glast[MAXCH], gnext[MAXCH]; /* gain of every channel: now, one hop ago, one hop ahead (ola[] lags by a hop) */
+	float lim, lim_up; /* gain that keeps front and back under 0 dBFS */
+	float fit, fit_up; /* share of the lift that fits */
 	float ms30, ms35; /* one-pole coefficients per hop */
 };
 
@@ -58,8 +62,8 @@ static void reset(fxvoice *v, unsigned nch)
 	for (c = 0; c < 3; c++)
 		v->cur[c] = v->want[c];
 	for (c = 0; c < MAXCH; c++)
-		v->gch[c] = v->glast[c] = 1.0f;
-	v->lim = 1.0f;
+		v->gch[c] = v->glast[c] = v->gnext[c] = 1.0f;
+	v->lim = v->fit = 1.0f;
 }
 
 fxvoice *fxvoice_new(unsigned rate)
@@ -96,10 +100,13 @@ fxvoice *fxvoice_new(unsigned rate)
 			}
 	}
 	for (k = 0; k < v->bins; k++) {
-		const double f = (double)k * rate / v->n, h = f * f / (120.0 * 120.0);
-		v->words[k] = (float)(h * h / (1 + h * h) / (1 + f * f / (9000.0 * 9000.0)));
+		const double f = (double)k * rate / v->n, h = f * f / (120.0 * 120.0), t = f * f / (12000.0 * 12000.0), s = f * f / (1200.0 * 1200.0);
+		v->words[k] = (float)(h * h / (1 + h * h) / (1 + t * t));
+		/* 0.7 below 1.2 kHz: the lows of a voice take the headroom, the highs carry the clarity */
+		v->lift[k] = v->words[k] * (float)(0.7 + 0.3 * s * s / (1 + s * s));
 	}
 	v->lim_up = 1.0f - (float)exp(-1.0 / (0.1 * rate));
+	v->fit_up = 1.0f - (float)exp(-1.0 / (0.03 * rate));
 	v->ms30 = 1.0f - (float)exp(-hop_s / 0.03);
 	v->ms35 = 1.0f - (float)exp(-hop_s / 0.035);
 	reset(v, 0);
@@ -168,9 +175,9 @@ static void fft(const fxvoice *v, float *re, float *im)
 		radix2(q, w, re, im, re + q, im + q);
 }
 
-/* Smooths the L/R spectra and sets gm[]. A function only for __restrict, like radix4(). */
-static void center(unsigned n, float a, float words, float front, float back, const float *__restrict band, const float *__restrict zr, const float *__restrict zi,
-	float *__restrict pll, float *__restrict prr, float *__restrict plr, float *__restrict gm)
+/* Smooths the L/R spectra and sets gm[], gw[]. A function only for __restrict, like radix4(). */
+static void center(unsigned n, float a, float words, float front, float back, const float *__restrict band, const float *__restrict lift, const float *__restrict zr, const float *__restrict zi,
+	float *__restrict pll, float *__restrict prr, float *__restrict plr, float *__restrict gm, float *__restrict gw)
 {
 	unsigned k;
 	for (k = 0; k <= n / 2; k++) {
@@ -184,24 +191,25 @@ static void center(unsigned n, float a, float words, float front, float back, co
 		both = plr[k] > 0.0f ? plr[k] : 0.0f;
 		gc = both / (0.25f * (pll[k] + prr[k]) + 0.5f * both);
 		gc = gc < 1.0f ? gc * gc : 1.0f; /* squared: less of the wide sound leaks into the center */
-		gm[k] = gc * (front + band[k] * (words - front) - back);
+		gm[k] = gc * (front + band[k] * (1.0f - front) - back);
+		gw[k] = gc * lift[k] * (words - 1.0f);
 	}
 }
 
-/* From the spectrum z = L + jR work out gm[], gb and the per-channel gains. */
+/* From the spectrum z = L + jR work out gm[], gw[] and the per-channel gains. */
 static void analyse(fxvoice *v)
 {
-	const float a = v->ms35, rest = -DUCK * v->cur[0], words = db2lin(LIFT * v->cur[0]);
+	const float rest = -ROOM * v->cur[0];
 	float front = db2lin(rest + v->cur[1]), back = db2lin(rest + v->cur[2]);
 	unsigned c;
 	for (c = 0; c < v->nch; c++) {
 		v->glast[c] = v->gch[c];
-		v->gch[c] = c < 2 ? front : c == 3 ? db2lin(rest) : back;
+		v->gch[c] = v->gnext[c];
+		v->gnext[c] = v->nch == 2 ? back : c < 2 ? front : c < 4 ? db2lin(rest) : back;
 	}
 	if (v->nch > 2)
 		front = back = db2lin(rest); /* FC: "front" is FL FR here */
-	center(v->n, a, words, front, back, v->words, v->zr, v->zi, v->pll, v->prr, v->plr, v->gm);
-	v->gb = back;
+	center(v->n, v->ms35, db2lin(LIFT * v->cur[0]), front, back, v->words, v->lift, v->zr, v->zi, v->pll, v->prr, v->plr, v->gm, v->gw);
 }
 
 /* Keep |x| <= 1 over the finished hop. The gain slides down ahead of a peak, as far ahead as the hop reaches. */
@@ -237,6 +245,33 @@ static void limit(fxvoice *v)
 	}
 }
 
+/* Add the lift of the words to channels a and b, only as much as fits under the ceiling: the rest is never turned down for it. */
+static void add_words(fxvoice *v, unsigned a, unsigned b)
+{
+	const unsigned h = v->hop;
+	const float top = 0.9999f, *w = v->ola[1];
+	float down = 4.0f / (float)h;
+	float need[MAXN / 4], g = 1.0f;
+	unsigned i;
+	for (i = 0; i < h; i++) {
+		const float up = fmaxf(v->out[a][i], v->out[b][i]), lo = fminf(v->out[a][i], v->out[b][i]);
+		const float room = w[i] > 0.0f ? top - up : top + lo, e = fabsf(w[i]);
+		need[i] = e <= room ? 1.0f : room > 0.0f ? room / e : 0.0f;
+		down = fmaxf(down, (v->fit - need[i]) / (float)(i + 1)); /* a peak early in the hop: slide from where the last hop ended */
+	}
+	for (i = h; i-- > 0;)
+		need[i] = g = fminf(g + down, need[i]);
+	for (i = 0; i < h; i++) {
+		/* S-shaped: a plain release climbs back between the peaks of a low voice, that is 11% distortion */
+		v->fit += v->fit_up * (v->fit + 0.02f) * (1.0f - v->fit);
+		if (need[i] < v->fit)
+			v->fit = need[i];
+		v->out[a][i] += w[i] * v->fit;
+		if (b != a)
+			v->out[b][i] += w[i] * v->fit;
+	}
+}
+
 static void frame(fxvoice *v)
 {
 	const unsigned n = v->n, h = v->hop;
@@ -246,7 +281,7 @@ static void frame(fxvoice *v)
 
 	for (c = 0; c < 3; c++)
 		v->cur[c] += glide * (v->want[c] - v->cur[c]);
-	for (i = n - h; i < n && v->in[ca][i] == 0.0f && v->in[cb][i] == 0.0f; i++)
+	for (i = n - h; i < n && fabsf(v->in[ca][i]) < 1e-9f && fabsf(v->in[cb][i]) < 1e-9f; i++) /* the engine leaves 1e-26 in silence */
 		;
 	v->silent = i < n ? 0 : v->silent < 4 ? v->silent + 1 : 4;
 	if (v->silent < 4) {
@@ -267,13 +302,12 @@ static void frame(fxvoice *v)
 		for (k = 0; k < v->bins; k++) {
 			const unsigned j = n - k, a = v->rev[k], b = v->rev[j & (n - 1)];
 			const float pr = v->zr[k], pi = v->zi[k], qr = v->zr[j], qi = v->zi[j];
-			/* M = (L + R) / 2 */
-			const float mr = 0.25f * (pr + qr + pi + qi) * v->gm[k];
-			const float mi = 0.25f * (pi - qi + qr - pr) * v->gm[k];
-			v->yr[b] = v->gb * qr + mr + mi;
-			v->yi[b] = v->gb * qi - mi + mr;
-			v->yr[a] = v->gb * pr + mr - mi; /* the later one counts for k = 0 and n / 2, where a == b */
-			v->yi[a] = v->gb * pi + mi + mr;
+			/* M = (L + R) / 2; both parts are real signals, so one transform carries them as gm M + j gw M */
+			const float mr = 0.25f * (pr + qr + pi + qi), mi = 0.25f * (pi - qi + qr - pr);
+			v->yr[b] = mr * v->gm[k] + mi * v->gw[k];
+			v->yi[b] = mr * v->gw[k] - mi * v->gm[k];
+			v->yr[a] = mr * v->gm[k] - mi * v->gw[k]; /* the later one counts for k = 0 and n / 2, where a == b */
+			v->yi[a] = mr * v->gw[k] + mi * v->gm[k];
 		}
 		fft(v, v->yi, v->yr);
 		for (i = 0; i < n; i++) {
@@ -281,14 +315,12 @@ static void frame(fxvoice *v)
 			v->ola[1][i] += v->yi[i] * v->win[i] * norm;
 		}
 	}
-	memcpy(v->out[ca], v->ola[0], h * sizeof(float));
-	if (cb != ca)
-		memcpy(v->out[cb], v->ola[1], h * sizeof(float));
-	else
-		for (c = 0; c < v->nch; c++)
-			for (i = 0; c != 2 && i < h; i++)
-				v->out[c][i] = v->in[c][i] * (v->glast[c] + (v->gch[c] - v->glast[c]) * (float)(i + 1) / (float)h);
+	for (c = 0; c < v->nch; c++)
+		for (i = 0; i < h; i++)
+			v->out[c][i] = v->in[c][i] * (v->glast[c] + (v->gch[c] - v->glast[c]) * (float)(i + 1) / (float)h)
+				+ (c == ca || c == cb ? v->ola[0][i] : 0.0f);
 	limit(v);
+	add_words(v, ca, cb);
 	for (c = 0; c < 2; c++) {
 		memmove(v->ola[c], v->ola[c] + h, (n - h) * sizeof(float));
 		memset(v->ola[c] + n - h, 0, h * sizeof(float));

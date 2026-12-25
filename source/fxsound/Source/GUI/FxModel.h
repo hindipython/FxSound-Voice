@@ -37,6 +37,9 @@ public:
 		String path;
 		PresetType type;
 		bool modified = false;
+
+		// What the user sees. The preset of this build keeps its English name in files and settings, or updates would lose it.
+		String label() const { return name == "Movie Voice" ? TRANS("Movie Voice") : name; }
 	};
 
 	class Listener

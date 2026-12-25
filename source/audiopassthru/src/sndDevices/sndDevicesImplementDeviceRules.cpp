@@ -222,8 +222,9 @@ int PT_DECLSPEC sndDevicesImplementDeviceRules(PT_HANDLE *hp_sndDevices, int *ip
 			if(NoMatchFlag)
 				break; // This new device didn't match any of the previous devices.
 		}
-		// Get this devices internal index.
-		if( sndDevices_UtilsGetIndexFromID(hp_sndDevices, cast_handle->pwszIDRealDevices[i], &deviceIndex) != OKAY )
+		// Get this devices internal index. When only mono devices were added there is none, and the entry after the last one may be the DFX device.
+		deviceIndex = SND_DEVICES_DEVICE_NOT_PRESENT;
+		if( i < cast_handle->numRealDevices && sndDevices_UtilsGetIndexFromID(hp_sndDevices, cast_handle->pwszIDRealDevices[i], &deviceIndex) != OKAY )
 			return(NOT_OKAY);
 
 		if (deviceIndex != SND_DEVICES_DEVICE_NOT_PRESENT)

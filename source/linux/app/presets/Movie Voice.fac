@@ -3,12 +3,12 @@ CLASS1 : Effect Type
 Movie Voice
 0: Double Params Flag
 1: Total number of elements
-0: Main 0
+76: Main 0
 0: Main 1
-102: Main 2
+95: Main 2
 0: Main 3
-0: Main 4
-0: Main 5
+42: Main 4
+38: Main 5
 0: Element Number
    0: Param 0
    0: Param 1
@@ -21,10 +21,10 @@ Movie Voice
 0: Number of Application Dependent Reals
 0: Number of Application Dependent Strings
 1: Integer[0]
-0: Integer[1]
-0: Integer[2]
+1: Integer[1]
+1: Integer[2]
 1: Integer[3]
-0: Integer[4]
+1: Integer[4]
 0: Integer[5]
 2: Integer[6]
 10: Number of EQ Bands
@@ -33,31 +33,31 @@ Band 1
    62.5: CF
    0: Boost/Cut
 Band 2
-   115.734: CF
-   0: Boost/Cut
+   115: CF
+   1.5: Boost/Cut
 Band 3
-   214.311: CF
-   0: Boost/Cut
+   250: CF
+   -3: Boost/Cut
 Band 4
-   396.85: CF
-   0: Boost/Cut
+   450: CF
+   -1.5: Boost/Cut
 Band 5
-   734.867: CF
-   0: Boost/Cut
+   630: CF
+   1.5: Boost/Cut
 Band 6
-   1360.79: CF
-   0: Boost/Cut
+   1250: CF
+   2.5: Boost/Cut
 Band 7
-   2519.84: CF
-   0: Boost/Cut
+   2700: CF
+   2.9: Boost/Cut
 Band 8
-   4666.12: CF
-   0: Boost/Cut
+   5300: CF
+   2: Boost/Cut
 Band 9
-   8640.48: CF
-   0: Boost/Cut
+   7500: CF
+   2: Boost/Cut
 Band 10
-   13500: CF
-   0: Boost/Cut
+   13000: CF
+   2: Boost/Cut
 0: Front Level
-0: Back Level
+1: Back Level

@@ -85,7 +85,7 @@ int PT_DECLSPEC sndDevices_GetAll(PT_HANDLE* hp_sndDevices, int* ip_num_devices)
 	cast_handle->pPlaybackDevice = NULL;
 
 	// Copy current devices to previous devices to allow new device detection
-	if ((cast_handle->numRealDevices > 0) && (cast_handle->numRealDevices != cast_handle->numPreviousRealDevices))
+	if (cast_handle->numRealDevices > 0)
 	{
 		for (k = 0; k < cast_handle->numRealDevices; k++)
 		{

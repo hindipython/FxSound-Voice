@@ -55,7 +55,7 @@ static double gain(unsigned rate, double hz, int side, float amount, float front
 	fxvoice *v = fxvoice_new(rate);
 	y[0] = buf(n), y[1] = buf(n);
 	for (i = 0; i < n; i++) {
-		y[0][i] = 0.1f * (float)sin(2 * PI * hz * i / rate);
+		y[0][i] = 0.05f * (float)sin(2 * PI * hz * i / rate);
 		y[1][i] = side ? -y[0][i] : y[0][i];
 	}
 	in = rms(y[0] + n / 2, n / 2);
@@ -95,19 +95,21 @@ static void test_rate(unsigned rate)
 	CHECK(!memcmp(y[0] + half, x[0] + half, half * 4) && !memcmp(y[1] + half, x[1] + half, half * 4), "%u: not exact after the fade-out", rate);
 	fxvoice_free(v);
 
-	/* fixed levels: ten times louder in is ten times louder out */
+	/* fixed levels: ten times louder in is ten times louder out, while there is headroom */
 	v = fxvoice_new(rate);
 	fxvoice_set_amount(v, 1), fxvoice_set_front(v, -3), fxvoice_set_back(v, -5);
 	lat = fxvoice_latency(v);
 	CHECK(lat <= rate / 40, "%u: latency %u frames", rate, lat);
-	COPY(y, x);
+	for (c = 0; c < 2; c++)
+		for (i = 0; i < n; i++)
+			y[c][i] = 0.1f * x[c][i];
 	run(v, y, 2, n, 480);
 	fxvoice_free(v);
 	v = fxvoice_new(rate);
 	fxvoice_set_amount(v, 1), fxvoice_set_front(v, -3), fxvoice_set_back(v, -5);
 	for (c = 0; c < 2; c++)
 		for (i = 0; i < n; i++)
-			z[c][i] = 0.1f * x[c][i];
+			z[c][i] = 0.01f * x[c][i];
 	run(v, z, 2, n, 480);
 	fxvoice_free(v);
 	for (e = 0, c = 0; c < 2; c++)
@@ -119,7 +121,7 @@ static void test_rate(unsigned rate)
 	v = fxvoice_new(rate);
 	fxvoice_set_amount(v, 1);
 	for (i = 0; i < n; i++)
-		y[0][i] = y[1][i] = z[0][i] = (i / (rate / 5) % 5 < 2 ? 0.1f : 0.0f) * (float)sin(2 * PI * 1000 * i / rate);
+		y[0][i] = y[1][i] = z[0][i] = (i / (rate / 5) % 5 < 2 ? 0.05f : 0.0f) * (float)sin(2 * PI * 1000 * i / rate);
 	run(v, y, 2, n, 480);
 	for (lo = 1e9, hi = -1e9, i = rate; i + rate / 5 + lat <= n; i += rate / 5) {
 		const double in = rms(z[0] + i, rate / 5);
@@ -128,7 +130,40 @@ static void test_rate(unsigned rate)
 			lo = fmin(lo, t), hi = fmax(hi, t);
 		}
 	}
-	CHECK(hi - lo < 0.2 && lo > 7, "%u: words between %.2f and %.2f dB", rate, lo, hi);
+	CHECK(hi - lo < 0.2 && lo > 17, "%u: words between %.2f and %.2f dB", rate, lo, hi);
+	fxvoice_free(v);
+
+	/* the rest gets one fixed step down (2 dB), the words are the same in both ears and only as loud as fits */
+	v = fxvoice_new(rate);
+	fxvoice_set_amount(v, 1);
+	for (i = 0; i < n; i++)
+		for (c = 0; c < 2; c++)
+			y[c][i] = z[c][i] = 3 * x[c][i] + 0.03f * (float)sin(2 * PI * 1000 * i / rate);
+	run(v, y, 2, n, 480);
+	for (e = peak = 0, i = rate / 2; i < n; i++) {
+		const double g = pow(10, -0.1), l = y[0][i] - g * z[0][i - lat], r = y[1][i] - g * z[1][i - lat];
+		e = fmax(e, fabs(l - r));
+		peak = fmax(peak, fmax(fabs(y[0][i]), fabs(y[1][i])));
+	}
+	CHECK(e < 1e-6 && peak <= 1, "%u: the rest changed by %g, peak %g", rate, e, peak);
+	fxvoice_free(v);
+
+	/* words that do not fit are turned down, not distorted: 200 Hz and 1 kHz stay two clean tones */
+	v = fxvoice_new(rate);
+	fxvoice_set_amount(v, 1);
+	for (i = 0; i < n; i++)
+		y[0][i] = y[1][i] = 0.3f * (float)(sin(2 * PI * 200 * i / rate) + sin(2 * PI * 1000 * i / rate));
+	run(v, y, 2, n, 480);
+	{
+		double a[4] = { 0, 0, 0, 0 };
+		const float *s = y[0] + n - rate;
+		for (i = 0; i < rate; i++)
+			for (k = 0; k < 4; k++)
+				a[k] += s[i] * sin(2 * PI * (k < 2 ? 200 : 1000) * i / rate + k % 2 * PI / 2) * 2 / rate;
+		t = sqrt((a[0] * a[0] + a[1] * a[1] + a[2] * a[2] + a[3] * a[3]) / 2);
+		e = sqrt(fmax(0, rms(s, rate) * rms(s, rate) - t * t)) / t;
+		CHECK(e < 0.02, "%u: %.1f%% distortion", rate, 100 * e);
+	}
 	fxvoice_free(v);
 
 	/* any block size gives the same sound */
@@ -155,8 +190,8 @@ static void test_rate(unsigned rate)
 		const double back = gain(rate, 1000, 1, 0, 0, -12);
 		printf("%6u voice 1: words %+.1f, bass %+.1f, wide %+.1f dB; voice 0.5: words %+.1f; front -12: bass %+.1f; back -12: wide %+.1f, words %+.1f\n",
 			rate, word, bass, wide, mid, front, back, kept);
-		CHECK(word > 9.5 && word < 10.1 && fabs(wide + 6) < 0.1 && bass < -4, "%u: voice slider", rate);
-		CHECK(mid > 4.4 && mid < 5.1 && fabs(back + 12) < 0.1 && front < -9 && kept > -0.5 && kept < 0.1, "%u: sliders", rate);
+		CHECK(word > 17.5 && word < 19 && fabs(wide + 2) < 0.1 && bass < 2, "%u: voice slider", rate);
+		CHECK(mid > 8 && mid < 9.5 && fabs(back + 12) < 0.1 && front < -9 && kept > -0.5 && kept < 0.1, "%u: sliders", rate);
 	}
 
 	/* loud input: finite, no overshoot; garbage must not stick */
@@ -218,14 +253,14 @@ static void test_surround(unsigned nch)
 	for (c = 0; c < nch; c++) {
 		x[c] = buf(n), y[c] = buf(n);
 		for (i = 0; i < n; i++)
-			x[c][i] = 0.1f * (float)sin(2 * PI * 1000 * i / rate);
+			x[c][i] = 0.05f * (float)sin(2 * PI * 1000 * i / rate);
 		memcpy(y[c], x[c], n * 4);
 	}
 	fxvoice_set_amount(v, 1), fxvoice_set_front(v, -3), fxvoice_set_back(v, -12);
 	run(v, y, nch, n, 480);
 	for (c = 0; c < nch; c++) {
 		const double g = 20 * log10(rms(y[c] + n / 2, n / 2) / rms(x[c] + n / 2, n / 2));
-		const double want = c < 2 ? -9 : c == 2 ? 9.9 : c == 3 ? -6 : -18;
+		const double want = c < 2 ? -5 : c == 2 ? 18.3 : c == 3 ? -2 : -14;
 		CHECK(fabs(g - want) < 0.3, "%u channels: channel %u gain %.1f dB, not %.1f", nch, c, g, want);
 	}
 	memcpy(y[0], x[0], n * 4);

@@ -50,6 +50,17 @@ int main(int argc, char **argv)
         for (int i = 0; i < N; i++) assert(isfinite(in_l[i]) && isfinite(in_r[i]));
     }
     d->cleanup(h);
+
+    /* rate the engine does not support: sound passes through instead of stopping */
+    h = d->instantiate(d, 384000);
+    assert(h);
+    for (unsigned long p = 0; p < 4; p++) d->connect_port(h, p, bufs[p]);
+    for (unsigned long p = 4; p < 33; p++) d->connect_port(h, p, &ctl[p - 4]);
+    memset(out_l, 0, sizeof out_l);
+    memset(out_r, 0, sizeof out_r);
+    d->run(h, N);
+    assert(!memcmp(in_l, out_l, sizeof in_l) && !memcmp(in_r, out_r, sizeof in_r));
+    d->cleanup(h);
     puts("ladspa self-check ok");
     return 0;
 }

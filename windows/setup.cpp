@@ -42,7 +42,7 @@ static const File files[] = {
 	{115, L"readme.txt"},
 };
 static const File driverFiles[] = { {200, L"fxvad.inf"}, {201, L"fxvad.sys"}, {202, L"fxvadntamd64.cat"} };
-#define BUILD L"Версия 1.0 beta"
+#define BUILD L"Сборка 14"
 static const wchar_t TITLE[] = L"FxSound Voice", HWID[] = L"Root\\FXVAD", DEVICE[] = L"FxSound Audio Enhancer";
 static const wchar_t RUN_ONCE[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce";
 static const wchar_t RUN[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";

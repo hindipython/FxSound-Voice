@@ -152,7 +152,7 @@ void FxPresetExportDialog::PresetExportComponent::paintListBoxItem(int rowNumber
     area.reduce(10, 0);
     g.setColour(Colour(FXCOLOR(HighlightedText)).withAlpha(1.0f));
     g.setFont(theme.getNormalFont());
-    g.drawText(preset.name, area, Justification::centredLeft, true);
+    g.drawText(preset.label(), area, Justification::centredLeft, true);
 }
 
 void FxPresetExportDialog::PresetExportComponent::selectedRowsChanged(int)

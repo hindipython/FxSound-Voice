@@ -1011,7 +1011,7 @@ bool FxController::isMainWindowVisible()
 {
 	if (main_window_ != nullptr)
 	{
-		return main_window_->isOnDesktop() && main_window_->isVisible();
+		return main_window_->isShowing(); // false when minimized
 	}
 
 	return false;
@@ -1138,7 +1138,7 @@ bool FxController::setPreset(int selected_index, bool notify)
 
 	if (notify && FxModel::getModel().getPowerState())
 	{
-		model.pushMessage(TRANS("Preset: ") + model.getPreset(selected_index).name);
+		model.pushMessage(TRANS("Preset: ") + model.getPreset(selected_index).label());
 	}
 
 	return true;
@@ -1163,10 +1163,9 @@ void FxController::setOutput(const String output_device_id, bool notify)
 				{
 					// Auto-select preset for the output device
 					auto device_config = DeviceConfig::getDeviceConfig(settings_, sound_device.deviceFriendlyName.c_str());
-					if (device_config.preset.isNotEmpty())
+					// The preset of this output may have been deleted
+					if (device_config.preset.isNotEmpty() && setPreset(device_config.preset, false))
 					{
-						setPreset(device_config.preset, false);
-
 						if (FxModel::getModel().getPowerState())
 						{
 							message += "\n" + TRANS("Preset: ") + device_config.preset;
@@ -1272,7 +1271,7 @@ void FxController::savePreset(const String& new_preset_name)
 		auto path = File::addTrailingSeparator(File::getSpecialLocation(File::SpecialLocationType::userApplicationDataDirectory).getFullPathName()) + L"FxSound\\Presets";
 		if (dfx_dsp_.savePreset(preset.name.toWideCharPointer(), path.toWideCharPointer()) != 0)
 		{
-			model.pushMessage(FormatString(TRANS("Not saved: %s"), preset.name));
+			model.pushMessage(FormatString(TRANS("Not saved: %s"), preset.label()));
 			return;
 		}
 
@@ -1288,7 +1287,7 @@ void FxController::savePreset(const String& new_preset_name)
 			setPreset(preset.name, false);
 		}
 
-		model.pushMessage(FormatString(TRANS(L"Changes to preset %s are saved."), preset.name));
+		model.pushMessage(FormatString(TRANS(L"Changes to preset %s are saved."), preset.label()));
 	}
 	else
 	{
@@ -1386,7 +1385,7 @@ void FxController::deletePreset()
 			setPreset(0);
 		}
 
-		FxModel::getModel().pushMessage(FormatString(TRANS("Preset %s is deleted."), preset.name));
+		FxModel::getModel().pushMessage(FormatString(TRANS("Preset %s is deleted."), preset.label()));
 	}
 }
 
@@ -2158,7 +2157,7 @@ LRESULT CALLBACK FxController::eventCallback(HWND hwnd, const UINT message, cons
 		}
 		if (w_param == CMD_OPEN_CLOSE)
 		{
-			if (controller->main_window_->isOnDesktop())
+			if (controller->isMainWindowVisible())
 			{
 				controller->hideMainWindow();
 			}
@@ -2379,7 +2378,7 @@ void FxController::timerCallback()
 		main_window_->startLogoAnimation();
 		if (view_ == ViewType::Pro)
 		{
-			main_window_->showProView();
+			main_window_->update(); // showProView() would move the window to its saved position
 			main_window_->startVisualizer();
 		}
 	}
@@ -2391,7 +2390,7 @@ void FxController::timerCallback()
 		main_window_->stopLogoAnimation();
 		if (view_ == ViewType::Pro)
 		{
-			main_window_->showProView();
+			main_window_->update();
 			main_window_->pauseVisualizer();
 		}
 	}
@@ -2668,6 +2667,7 @@ String FxController::getLanguage() const
 // The Resources submodule (FxSound.ru.txt) has no strings for the dialogue mixer yet. Other languages show them in English.
 static const wchar_t RUSSIAN_MIXER_STRINGS[] =
 		L"language: Russian\ncountries: ru\n"
+		L"\"Movie Voice\" = \"\u0424\u0438\u043b\u044c\u043c\u044b - \u0433\u043e\u043b\u043e\u0441 \u0432\u044b\u0448\u0435\"\n"
 		L"\"Voice\" = \"\u0413\u043e\u043b\u043e\u0441\"\n"
 		L"\"Front Sounds\" = \"\u041f\u0435\u0440\u0435\u0434\u043d\u0438\u0435 \u0437\u0432\u0443\u043a\u0438\"\n"
 		L"\"Background Sounds\" = \"\u0417\u0430\u0434\u043d\u0438\u0435 \u0437\u0432\u0443\u043a\u0438\"\n"

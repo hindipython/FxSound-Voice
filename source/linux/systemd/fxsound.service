@@ -1,8 +1,10 @@
 # FxSound for Linux - effects host (filter-chain in its own pipewire process). AGPL-3.0.
 [Unit]
 Description=FxSound audio effects (PipeWire filter-chain)
-After=pipewire.service
+After=pipewire.service wireplumber.service
 BindsTo=pipewire.service
+# WirePlumber forgets the chosen output when it restarts; restart with it so "restore" sets it again.
+PartOf=wireplumber.service
 
 [Service]
 Type=simple
@@ -14,5 +16,5 @@ Restart=on-failure
 RestartSec=1
 
 [Install]
-# Started again whenever pipewire.service (re)starts.
-WantedBy=pipewire.service
+# Started again whenever pipewire.service or wireplumber.service (re)starts.
+WantedBy=pipewire.service wireplumber.service

@@ -19,7 +19,7 @@ static const unsigned BLOCK = 2048; /* frames per engine call; even, keeps >48 k
 /* Same as k10BandDefaultFreqs in GraphicEqSet.cpp (not exported there). */
 static const float kFreq[FXDSP_EQ_BANDS] = { 62.5f, 115.734f, 214.311f, 396.85f, 734.867f,
 	1360.79f, 2519.84f, 4666.12f, 8640.48f, 16000.0f };
-static const int ENGINE_EFFECTS = FXDSP_VOICE; /* effects before it are engine knobs; voice runs ahead of the engine */
+static const int ENGINE_EFFECTS = FXDSP_VOICE; /* effects before it are engine knobs; voice runs after the engine */
 static const int kKnob[ENGINE_EFFECTS] = { DFX_UI_KNOB_FIDELITY, DFX_UI_KNOB_AMBIENCE,
 	DFX_UI_KNOB_SURROUND, DFX_UI_KNOB_DYNAMIC_BOOST, DFX_UI_KNOB_BASS_BOOST };
 static const int kButton[ENGINE_EFFECTS] = { DFX_UI_BUTTON_FIDELITY, DFX_UI_BUTTON_AMBIENCE,
@@ -68,8 +68,6 @@ static bool apply(fxdsp *d)
 	fxvoice_set_back(d->voice, d->back.load(std::memory_order_relaxed));
 	for (int i = 0; i < NPAR; i++) {
 		float v = d->want[i].load(std::memory_order_relaxed);
-		if (i == FXDSP_DYNBOOST) /* its limiter would take the lift of the voice back: make room */
-			v *= 1 - 0.5f * d->want[FXDSP_VOICE].load(std::memory_order_relaxed);
 		if (v != d->goal[i] && i != FXDSP_VOICE) {
 			d->goal[i] = v;
 			d->left = d->started ? STEPS : 1;
@@ -165,12 +163,9 @@ void fxdsp_process(fxdsp *d, const float *il, const float *ir, float *ol, float 
 		d->started = true;
 		float *b = d->buf;
 		float *v[2] = { d->vl, d->vr };
-		memcpy(d->vl, il, k * sizeof *il);
-		memcpy(d->vr, ir, k * sizeof *ir);
-		fxvoice_process(d->voice, v, 2, k);
 		for (unsigned i = 0; i < k; i++) {
-			b[2 * i] = d->vl[i];
-			b[2 * i + 1] = d->vr[i];
+			b[2 * i] = il[i];
+			b[2 * i + 1] = ir[i];
 		}
 		if (k >= d->ratio) {
 			dfxpUniversalModifySamples(d->h, (short *)b, (short *)b, (int)k, IS_FALSE);
@@ -184,6 +179,11 @@ void fxdsp_process(fxdsp *d, const float *il, const float *ir, float *ol, float 
 			}
 		}
 		for (unsigned i = 0; i < k; i++) {
+			d->vl[i] = b[2 * i];
+			d->vr[i] = b[2 * i + 1];
+		}
+		fxvoice_process(d->voice, v, 2, k);
+		for (unsigned i = 0; i < k; i++) {
 			float dl = il[i], dr = ir[i], g = 1;
 			if (d->warm)
 				d->warm--, g = 0;
@@ -191,8 +191,8 @@ void fxdsp_process(fxdsp *d, const float *il, const float *ir, float *ol, float 
 				g = (float)(on ? d->mix++ : d->mix--) / FADE;
 			else if (!on)
 				g = 0;
-			ol[i] = g == 1 ? b[2 * i] : g == 0 ? dl : dl + g * (b[2 * i] - dl);
-			orr[i] = g == 1 ? b[2 * i + 1] : g == 0 ? dr : dr + g * (b[2 * i + 1] - dr);
+			ol[i] = g == 1 ? d->vl[i] : g == 0 ? dl : dl + g * (d->vl[i] - dl);
+			orr[i] = g == 1 ? d->vr[i] : g == 0 ? dr : dr + g * (d->vr[i] - dr);
 		}
 		il += k, ir += k, ol += k, orr += k, n -= k;
 	}

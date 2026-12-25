@@ -63,6 +63,26 @@ class Window(unittest.TestCase):
         self.assertTrue(self.app.marked)
         self.app.preset_box.set_active_id.assert_called_with("*")
 
+    def test_picked_device(self):
+        out = mock.Mock()
+        for key, name in (("default.configured.audio.sink", "hdmi"), ("default.audio.sink", "speakers"),
+                          ("default.configured.audio.source", "mic")):
+            out.read_line_finish_utf8.return_value = (
+                '      { "subject": 0, "key": "%s", "type": "Spa:String:JSON", "value": { "name": "%s" } },' % (key, name), 90)
+            gui.App.read_default(self.app, out, mock.Mock())
+        self.app.writer.call.assert_called_once_with(core.follow_default, "hdmi")
+        self.assertEqual(out.read_line_async.call_count, 3)
+        out.read_line_finish_utf8.return_value = (None, 0)  # PipeWire restarts: start anew later, do not spin
+        with mock.patch.object(gui.GLib, "timeout_add_seconds") as later:
+            gui.App.read_default(self.app, out, mock.Mock())
+        self.assertEqual((out.read_line_async.call_count, later.call_count), (3, 1))
+
+    def test_node_back_follows_the_picked_device(self):
+        gui.App.got_status(self.app, {"running": True, "node_id": 7})
+        self.app.writer.call.assert_not_called()
+        gui.App.got_status(self.app, {"running": True, "node_id": 8})
+        self.app.writer.call.assert_called_once_with(core.follow_default)
+
     def test_outputs_follow_status(self):
         st = {"running": True, "node_id": 7, "outputs": [("a", "A")]}
         gui.App.got_status(self.app, st)

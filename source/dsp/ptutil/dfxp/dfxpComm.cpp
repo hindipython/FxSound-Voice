@@ -697,29 +697,11 @@ int dfxp_CommunicateDynamicBoost(PT_HANDLE *hp_dfxp)
 	int max_delay;
 	realtype dsp_gain_boost;
 	int bypass_all;
-	int music_mode;
 	int dynamic_boost_on;
 	int bypass_dynamic_boost;
 
    if (dfxp_GetKnobValue_MIDI(hp_dfxp, DFX_UI_KNOB_DYNAMIC_BOOST, &pc_gain_boost) != OKAY)
 		return(NOT_OKAY);
-
-	if (dfxpGetButtonValue(hp_dfxp, DFX_UI_BUTTON_MUSIC_MODE, &music_mode) != OKAY)
-		return(NOT_OKAY);
-
-	switch(music_mode)
-	{
-	case  DFX_UI_MUSIC_MODE_MUSIC2 :
-		pc_gain_boost = (int)((realtype)(DFXP_MUSIC_MODE2_DYNAMIC_BOOST_FACTOR) * pc_gain_boost);
-		break;
-	case DFX_UI_MUSIC_MODE_SPEECH :
-		pc_gain_boost = (int)((realtype)(DFXP_SPEECH_MODE_DYNAMIC_BOOST_FACTOR) * pc_gain_boost);
-		break;
-	}
-
-	/* Limit warped gain boost */
-	if( pc_gain_boost > MIDI_MAX_VALUE )
-			pc_gain_boost = MIDI_MAX_VALUE;
 
 	/* Get the bypass settings */;
 	if (dfxpGetButtonValue(hp_dfxp, DFX_UI_BUTTON_BYPASS, &bypass_all) != OKAY)
@@ -738,13 +720,8 @@ int dfxp_CommunicateDynamicBoost(PT_HANDLE *hp_dfxp)
 		 (cast_handle->processing_override == DFXP_PROCESSING_OVERRIDE_DYNAMIC_BOOST))
       pc_gain_boost = MIDI_MIN_VALUE;
 
-
-	/* Scale control value directly for now */
-	pc_gain_boost = (int)((realtype)pc_gain_boost * (realtype)PLY_OPTIMIZER_BOOST_MAX_SCALE);
-
-	/* Calculate the value that should be sent to the dsp card */
-	if (qntIToRCalc(cast_handle->midi_to_dsp.dynamic_boost_qnt_hdl, pc_gain_boost, &dsp_gain_boost) != OKAY)
-		return(NOT_OKAY);
+	/* Was a table that stood still from 0.6 on */
+	dsp_gain_boost = PLY_OPTIMIZER_BOOST((realtype)pc_gain_boost / (realtype)MIDI_MAX_VALUE);
 
 	if (comRealWrite(cast_handle->com_hdl_front, MAXIMIZE_GAIN_BOOST + DSP_PLAY_OPTIMIZER_PARAM_OFFSET, 
 		              dsp_gain_boost) != OKAY)

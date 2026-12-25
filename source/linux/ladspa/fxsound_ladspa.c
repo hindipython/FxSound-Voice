@@ -1,6 +1,7 @@
 /* FxSound for Linux - LADSPA plugin over fxdsp. AGPL-3.0. */
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 #include "ladspa.h"
 #include "fxdsp.h"
 #if defined(__SSE__)
@@ -12,7 +13,7 @@ enum { P_IN_L, P_IN_R, P_OUT_L, P_OUT_R, P_POWER, P_EFFECT, P_EQ = P_EFFECT + FX
        P_EQF = P_EQ + FXDSP_EQ_BANDS, P_FRONT = P_EQF + FXDSP_EQ_BANDS, P_BACK, P_COUNT, N_CTL = P_COUNT - P_POWER };
 
 typedef struct {
-    fxdsp *d;
+    fxdsp *d; /* NULL = sample rate not supported by the engine: pass the sound through */
     LADSPA_Data *port[P_COUNT];
     float last[N_CTL]; /* last applied control values; NAN = never applied */
 } Fx;
@@ -22,7 +23,7 @@ static LADSPA_Handle instantiate(const LADSPA_Descriptor *desc, unsigned long ra
     (void)desc;
     Fx *fx = calloc(1, sizeof *fx);
     if (!fx) return NULL;
-    if (!(fx->d = fxdsp_new((unsigned)rate))) { free(fx); return NULL; }
+    fx->d = fxdsp_new((unsigned)rate); /* failing here would mute PipeWire's node until the service restarts */
     for (int i = 0; i < N_CTL; i++) fx->last[i] = NAN;
     return fx;
 }
@@ -35,6 +36,11 @@ static void connect_port(LADSPA_Handle h, unsigned long port, LADSPA_Data *buf)
 static void run(LADSPA_Handle h, unsigned long n)
 {
     Fx *fx = h;
+    if (!fx->d) {
+        memmove(fx->port[P_OUT_L], fx->port[P_IN_L], n * sizeof(LADSPA_Data));
+        memmove(fx->port[P_OUT_R], fx->port[P_IN_R], n * sizeof(LADSPA_Data));
+        return;
+    }
     for (int p = P_POWER; p < P_COUNT; p++) {
         float v = *fx->port[p];
         float *last = &fx->last[p - P_POWER];

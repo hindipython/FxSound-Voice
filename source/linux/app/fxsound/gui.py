@@ -1,6 +1,7 @@
 """FxSound for Linux - GTK3 window and tray icon over fxsound.core. AGPL-3.0."""
 import copy
 import os
+import re
 import sys
 import threading
 import time
@@ -32,6 +33,7 @@ def eq_hint(hz):
 POLL_S = 4  # one pw-dump per poll, and only while the window is on screen
 PRESET = core.EFFECTS + core.LEVELS + tuple(EQ) + ('preset',)  # what loading a preset changes
 SHARED = ('power', 'output') + PRESET  # state that fxsound-ctl changes too
+PICKED = re.compile(r'"default\.configured\.audio\.sink".*"name": *"([^"]+)"')  # one line of pw-dump
 PARAM_GAP = 0.04  # each parameter reaches core.set_param at most once per 40 ms
 
 
@@ -50,6 +52,11 @@ def in_thread(fn, *args, done=None):
         if done:
             GLib.idle_add(lambda: done(r) and False)
     threading.Thread(target=run, daemon=True).start()
+
+
+def preset_label(name):
+    """The default preset keeps its name in files and settings; only the list shows it translated."""
+    return t('preset.movie') if name == core.DEFAULT_PRESET else name
 
 
 class Writer(threading.Thread):
@@ -166,6 +173,7 @@ class App(Gtk.Application):
         self.presets = []
         self.outs = None
         self.timer = 0
+        self.dump = None
 
         w = self.win = Gtk.ApplicationWindow(application=self, title='FxSound')
         w.set_default_size(720, 680)
@@ -255,6 +263,7 @@ class App(Gtk.Application):
         in_thread(core.list_presets, done=self.got_presets)
         self.got_outputs([])  # the first status fills it
         safe(self.watch_state)
+        safe(self.watch_default)
 
     def slider_grid(self, names, **props):
         grid = Gtk.Grid(column_spacing=10, row_spacing=2, **props)
@@ -365,7 +374,11 @@ class App(Gtk.Application):
     def on_preset(self, box):
         if self.syncing or box.get_active_id() in (None, '*'):
             return
-        self.load_preset(box.get_active_text(), box.get_active_id())
+        self.load_preset(self.active_preset(), box.get_active_id())
+
+    def active_preset(self):
+        path = self.preset_box.get_active_id()
+        return next((n for n, p in self.presets if p == path), None)
 
     def load_preset(self, name, path):
         def done(p):
@@ -376,17 +389,19 @@ class App(Gtk.Application):
                 self.apply()
                 self.changed(*PRESET)
             self.show_preset()
-        in_thread(core.load_preset, path, done=done)
+        self.writer.call(core.load_preset, path, done=done)  # in order: of two quick picks the last one wins
 
     def on_save_as(self, _):
         d = Gtk.Dialog(title=t('dlg.save_title'), transient_for=self.win, modal=True)
         d.add_buttons(t('dlg.cancel'), Gtk.ResponseType.CANCEL, t('dlg.save'), Gtk.ResponseType.OK)
         d.set_default_response(Gtk.ResponseType.OK)
-        entry = Gtk.Entry(text=self.state.get('preset') or '', activates_default=True, margin=10)
+        entry = Gtk.Entry(text=preset_label(self.state.get('preset') or ''), activates_default=True, margin=10)
         d.get_content_area().add(entry)
         d.show_all()
         name = ' '.join(entry.get_text().split()) if d.run() == Gtk.ResponseType.OK else ''  # as core.save_preset does
         d.destroy()
+        if name == preset_label(core.DEFAULT_PRESET):
+            name = core.DEFAULT_PRESET
         if name:
             self.writer.call(save_preset, name, copy.deepcopy(self.state), done=lambda r: self.saved_preset(name, r))
 
@@ -403,9 +418,9 @@ class App(Gtk.Application):
         in_thread(core.list_presets, done=self.got_presets)
 
     def on_delete(self, _):
-        name, path = self.preset_box.get_active_text(), self.preset_box.get_active_id()
+        name, path = self.active_preset(), self.preset_box.get_active_id()
         d = Gtk.MessageDialog(transient_for=self.win, modal=True, message_type=Gtk.MessageType.QUESTION,
-                              text='%s: %s' % (t('delete'), name), secondary_text=t('tip.delete'))
+                              text='%s: %s' % (t('delete'), preset_label(name)), secondary_text=t('tip.delete'))
         d.add_buttons(t('dlg.cancel'), Gtk.ResponseType.CANCEL, t('delete'), Gtk.ResponseType.OK)
         ok = d.run() == Gtk.ResponseType.OK
         d.destroy()
@@ -428,8 +443,8 @@ class App(Gtk.Application):
         for c in self.tray_presets.get_children():
             self.tray_presets.remove(c)
         for name, path in self.presets:
-            self.preset_box.append(path, name)
-            item = Gtk.MenuItem(label=name)
+            self.preset_box.append(path, preset_label(name))
+            item = Gtk.MenuItem(label=preset_label(name))
             item.connect('activate', lambda _, n=name, p=path: self.select_preset(n, p))
             self.tray_presets.append(item)
         self.tray_presets.show_all()
@@ -447,7 +462,7 @@ class App(Gtk.Application):
             self.preset_box.remove(0)
         self.marked = bool(preset) and core._fac_text('', preset) != core._fac_text('', self.state)
         if self.marked:
-            self.preset_box.insert(0, '*', name + ' *')
+            self.preset_box.insert(0, '*', preset_label(name) + ' *')
         if path is None or not self.preset_box.set_active_id('*' if self.marked else path):
             self.preset_box.set_active(-1)
         self.syncing = False
@@ -500,6 +515,28 @@ class App(Gtk.Application):
         self.sync_widgets()
         self.show_preset()
         self.got_outputs(self.outs)
+        if self.state['preset'] and self.preset_box.get_active_id() is None:  # new: fxsound-ctl preset save
+            in_thread(core.list_presets, done=self.got_presets)
+
+    # ---------- device picked in the system settings ----------
+    def watch_default(self):
+        """Events instead of polling, also while the window is hidden.
+        pw-dump, because "pw-metadata -m" goes deaf when WirePlumber restarts; setpriv, so that it dies with the app."""
+        self.dump = Gio.Subprocess.new(['setpriv', '--pdeathsig', 'TERM', 'pw-dump', '-m', 'default'],
+                                       Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE)
+        self.read_default(Gio.DataInputStream.new(self.dump.get_stdout_pipe()))
+
+    def read_default(self, out, res=None):
+        if res:
+            line = (safe(out.read_line_finish_utf8, res) or [None])[0]
+            if line is None:  # PipeWire went away
+                self.dump.force_exit()
+                GLib.timeout_add_seconds(3, lambda: safe(self.watch_default))
+                return
+            pick = PICKED.search(line)
+            if pick:
+                self.writer.call(core.follow_default, pick[1])
+        out.read_line_async(GLib.PRIORITY_DEFAULT, None, self.read_default)
 
     # ---------- service status ----------
     def on_map(self, _):
@@ -524,7 +561,8 @@ class App(Gtk.Application):
         self.polling = False
         st = st or {}
         running = bool(st.get('running'))
-        self.status_label.set_text(t('status.loop' if st.get('loop') else 'status.running' if running else 'status.stopped'))
+        self.status_label.set_text(t('status.loop') if st.get('loop') else t('status.stopped') if not running else
+                                   '%s %s' % (t('status.bypass'), ', '.join(st['bypass'])) if st.get('bypass') else t('status.running'))
         self.syncing = True
         self.default.set_active(bool(st.get('default_sink_is_fx')))
         self.syncing = False
@@ -533,12 +571,18 @@ class App(Gtk.Application):
         node = st.get('node_id') if running else None
         if node is not None and node != self.node_id:
             self.apply()  # node (re)appeared: push our state to it
+            self.writer.call(core.follow_default)  # a device picked before that, or none at all (first start)
         self.node_id = node
 
     def quit_app(self):
+        for d in Gtk.Window.list_toplevels():
+            if isinstance(d, Gtk.Dialog):
+                d.response(Gtk.ResponseType.CANCEL)  # an open dialog runs its own loop and would hold the exit
         if self.save_id:
             GLib.source_remove(self.save_id)
             self.save_id = 0
+        if self.dump:
+            self.dump.force_exit()  # on_lang keeps this process, so --pdeathsig does not fire
         written = threading.Event()  # through the writer: an older save still queued there must not land last
         self.writer.call(save_state, copy.deepcopy(self.state), self.dirty | self.saving)
         self.writer.call(written.set)

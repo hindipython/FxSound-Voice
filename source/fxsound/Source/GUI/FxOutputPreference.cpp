@@ -64,7 +64,7 @@ FxOutputDeviceRow::FxOutputDeviceRow(FxOutputPreferenceListModel& model) : up_bu
         auto index = preset_list_.getSelectedItemIndex();
         if (index >= 0)
         {
-            auto preset = preset_list_.getItemText(index);
+            auto preset = FxModel::getModel().getPreset(index).name;
             device_config_.preset = preset;
             output_preference_list_model_.updateDeviceConfig(device_config_);
             if (device_config_.device_name == FxController::getInstance().getOutputName())
@@ -158,11 +158,13 @@ void FxOutputDeviceRow::update(int index, bool is_row_selected, const DeviceConf
         repaint();
     }
 
-    if (preset_list_.getNumItems() == 0)
+    // The presets may have been reset while the dialog is open
+    if (preset_list_.getNumItems() != FxModel::getModel().getPresetCount())
     {
         auto& model = FxModel::getModel();
+        preset_list_.clear(NotificationType::dontSendNotification);
         for (auto i = 0; i < model.getPresetCount(); i++)
-            preset_list_.addItem(FxModel::getModel().getPreset(i).name, i + 1);
+            preset_list_.addItem(FxModel::getModel().getPreset(i).label(), i + 1);
     }
 
     int selected_id = 0;

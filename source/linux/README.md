@@ -4,10 +4,12 @@ Port of the open-source [FxSound](https://github.com/fxsound2/fxsound-app) to Li
 It uses the original FxSound DSP engine; presets are compatible with the Windows app.
 Порт открытого FxSound на Linux: оригинальный движок FxSound, те же эффекты и пресеты, что в Windows-версии.
 
-- **For movies: three separate sliders** — Voice (words up to +10 dB, everything else down to -6 dB), Front sounds, Background sounds.
-  The levels stay where you set them: nothing follows the speech. Front sounds leave the pitch range of speech alone
+- **For movies: three separate sliders** — Voice (words +2 dB per step, up to +20 dB), Front sounds, Background sounds.
+  Voice turns the rest down only a little (-2 dB at 10) and does not follow the speech. Music in the center rises together with the words.
+  In very loud moments the lift is smaller, because there is no headroom left. Front sounds leave the pitch range of speech alone
   In plain stereo the background is an estimate: there are no real rear channels
 - Effects: Fidelity, Ambience, 3D Surround, Dynamic Boost, Bass Boost, 10-band EQ
+- Dynamic Boost raises the whole sound: +10 dB at 5, +40 dB at 10. The boost is constant, only peaks are limited
 - Presets in FxSound `.fac` format (compatible with the Windows app), default preset **Movie Voice**
 - GTK window with tray icon and hover hints in plain words, `fxsound-ctl` command line
 - Runs as a separate PipeWire process: if it crashes, sound keeps playing without effects and it restarts itself
@@ -49,7 +51,7 @@ fxsound-ctl default on|off     # route all sound through FxSound / back to speak
 fxsound-ctl on|off             # effects on/off (compare by ear)
 fxsound-ctl preset list
 fxsound-ctl preset load "Movie Voice"
-fxsound-ctl set voice 0.6      # words louder, the rest quieter, by a fixed amount; 0 = as in the original
+fxsound-ctl set voice 0.6      # words louder by a fixed amount (0.6 = +12 dB), the rest a little quieter; 0 = as in the original
 fxsound-ctl set back -6        # front / back: level of other sounds, dB -24..12, 0 = unchanged
 fxsound-ctl set fidelity 0.6   # effects 0..1
 fxsound-ctl eq 6 +4            # band 1-10, dB -12..12

@@ -1,6 +1,7 @@
 """Tests for fxsound.core without a real PipeWire. Run: python3 -m unittest discover -s linux/app/tests"""
 import json
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -20,10 +21,12 @@ def node(i, name, cls="Audio/Sink", desc=None):
             "info": {"props": {"node.name": name, "media.class": cls, "node.description": desc or name}}}
 
 
-def dump(default="alsa_out", fx=True):
+def dump(default="alsa_out", fx=True, picked=None):
     d = [node(40, "alsa_out", desc="Speakers"), node(41, "hdmi_out"), node(42, "mic", "Audio/Source"),
          {"id": 9, "type": "PipeWire:Interface:Metadata", "props": {"metadata.name": "default"},
           "metadata": [{"subject": 0, "key": "default.audio.sink", "value": {"name": default}}]}]
+    if picked:
+        d[3]["metadata"].append({"subject": 0, "key": "default.configured.audio.sink", "value": {"name": picked}})
     if fx:
         d += [node(77, "fxsound_sink", desc="FxSound"), node(78, "fxsound_output", "Stream/Output/Audio")]
     return d
@@ -79,7 +82,7 @@ class Presets(Base):
         p = core.load_preset(REPO / "bin/BonusPresets/Pop.fac")
         self.assertEqual(p["preset"], "Pop")
         e = {k: round(v * 127) for k, v in p["effects"].items()}
-        self.assertEqual(e, {"fidelity": 38, "surround": 0, "ambience": 13, "dynboost": 89, "bass": 25, "voice": 0})
+        self.assertEqual(e, {"fidelity": 38, "surround": 0, "ambience": 13, "dynboost": 55, "bass": 25, "voice": 0})
         self.assertEqual(p["levels"], {"front": 0.0, "back": 0.0})
         self.assertEqual(p["eq"][0], {"freq": 62.5, "gain": 1.9685})
         self.assertEqual(p["eq"][9]["freq"], 12000)
@@ -119,7 +122,7 @@ class Presets(Base):
         self.assertEqual(core.load_preset(path)["levels"], {"front": 0.0, "back": -24.0})
 
     def test_awkward_names(self):
-        for name in ("Film 1/2", "Ф" * 200, "..hidden"):
+        for name in ("Film 1/2", "Ф" * 200, "..hidden", "²"):  # "²".isdigit() is True, int("²") fails
             core.save_preset(name, core.default_state())
             self.assertIn(name, dict(core.list_presets()))
 
@@ -275,14 +278,14 @@ class PipeWire(Base):
         for exc in (subprocess.TimeoutExpired("pw-dump", 2), FileNotFoundError()):
             with mock.patch.object(core.subprocess, "run", side_effect=exc):
                 self.assertEqual(core.status(), {"running": False, "node_id": None, "default_sink_is_fx": False,
-                                                 "loop": False, "outputs": []})
+                                                 "loop": False, "bypass": [], "outputs": []})
                 self.assertFalse(core.set_param("bass", 0.1))
                 self.assertEqual(core.outputs(), [])
 
     def test_status_outputs(self):
         fake = self.pw(dump(default="fxsound_sink"))
         outs = [("alsa_out", "Speakers"), ("hdmi_out", "hdmi_out")]
-        self.assertEqual(core.status(), {"running": True, "node_id": 77, "default_sink_is_fx": True, "loop": False,
+        self.assertEqual(core.status(), {"running": True, "node_id": 77, "default_sink_is_fx": True, "loop": False, "bypass": [],
                                          "outputs": outs})
         self.assertEqual(len(fake.calls), 1)  # the window polls this: one pw-dump, nothing else
         self.assertEqual(core.outputs(), outs)
@@ -294,6 +297,32 @@ class PipeWire(Base):
         self.assertEqual(fake.cmds("pw-metadata"), [["pw-metadata", "78", "target.object", "hdmi_out"],
                                                     ["pw-metadata", "-d", "78", "target.node"],
                                                     ["pw-metadata", "-d", "78", "target.object"]])
+
+    def test_restore_waits_for_the_session_manager(self):
+        # At login wireplumber starts at the same time; until it has made "default" pw-metadata does nothing and exits 0.
+        core.save_state(dict(core.default_state(), output="hdmi_out"))
+        fake = self.pw([o for o in dump() if o["id"] != 9])
+        self.assertFalse(core.set_output("hdmi_out"))
+        main = runpy.run_path(str(Path(core.__file__).resolve().parents[1] / "fxsound-ctl"))["main"]
+        with mock.patch("time.sleep", lambda _: setattr(fake, "dump", dump())):
+            self.assertEqual(main(["restore"]), 0)
+        self.assertEqual(fake.cmds("pw-metadata"), [["pw-metadata", "78", "target.object", "hdmi_out"]])
+
+    def test_ctl_power_is_on_or_off(self):
+        fake = self.pw(dump())
+        main = runpy.run_path(str(Path(core.__file__).resolve().parents[1] / "fxsound-ctl"))["main"]
+        self.assertEqual(main(["set", "power", "0.3"]), 0)
+        self.assertFalse(core.load_state()["power"])
+        self.assertIn('"fx:power" 0.0', fake.cmds("pw-cli")[0][4])  # PipeWire takes any value above 0 as "on"
+
+    def test_dump_with_log_lines_and_bad_utf8(self):
+        # Another app's title in a legacy encoding, and PIPEWIRE_DEBUG lines on stderr, must not hide our node.
+        tool = Path(self.tmp.name) / "pw-dump"
+        text = json.dumps(dump() + [node(90, "player", "", "caf@")]).encode().replace(b"@", b"\xe9")
+        tool.write_text("#!%s\nimport sys\nsys.stdout.buffer.write(%r)\nsys.stderr.write('[I] log')\n" % (sys.executable, text))
+        tool.chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": self.tmp.name}):
+            self.assertTrue(core.status()["running"])
 
     def test_loop(self):
         def links(*pairs):
@@ -315,6 +344,61 @@ class PipeWire(Base):
         fake.dump = dump(default="fxsound_sink")
         self.assertTrue(core.make_default(False))
         self.assertEqual(fake.cmds("wpctl"), [["wpctl", "set-default", "77"], ["wpctl", "set-default", "41"]])
+
+    def test_follow_default(self):
+        fake = self.pw(dump(default="hdmi_out", picked="hdmi_out"))
+        for pick in ("hdmi_out", None):  # an event, and the look at app start
+            fake.calls.clear()
+            core.save_state(core.default_state())
+            self.assertTrue(core.follow_default(pick))
+            st = core.load_state()
+            self.assertEqual((st["output"], st["prev_default"]), ("hdmi_out", "hdmi_out"))
+            self.assertEqual([c for c in fake.calls if c[0] != "pw-dump"],
+                             [["pw-metadata", "78", "target.object", "hdmi_out"], ["wpctl", "set-default", "77"]])
+        # The metadata may already show an earlier choice of ours: the picked device in the event counts.
+        self.assertTrue(core.follow_default("alsa_out"))
+        self.assertEqual(core.load_state()["output"], "alsa_out")
+
+    def test_follow_default_first_start(self):
+        fake = self.pw(dump())  # nobody has chosen a device yet: take over, leave the output on automatic
+        self.assertTrue(core.follow_default())
+        self.assertEqual((core.load_state()["output"], core.load_state()["prev_default"]), (None, "alsa_out"))
+        self.assertEqual((fake.cmds("pw-metadata"), fake.cmds("wpctl")), ([], [["wpctl", "set-default", "77"]]))
+
+    def test_follow_default_ignores(self):
+        for d, pick in ((dump(), "fxsound_sink"), (dump(picked="fxsound_sink"), None),  # fell back while restarting
+                        (dump(), "gone"), (dump(picked="gone"), None), (dump(fx=False), "hdmi_out")):
+            fake = self.pw(d)
+            self.assertFalse(core.follow_default(pick))
+            self.assertEqual((fake.cmds("wpctl"), fake.cmds("pw-metadata")), ([], []))
+            self.assertIsNone(core.load_state()["output"])
+
+    def test_default_off_stays_off(self):
+        fake = self.pw(dump(default="fxsound_sink"))
+        self.assertTrue(core.load_state()["default"])  # a state file from before the key existed
+        self.assertTrue(core.make_default(False))
+        fake.dump = dump(default="hdmi_out", picked="hdmi_out")
+        fake.calls.clear()
+        self.assertFalse(core.follow_default("hdmi_out"))
+        self.assertFalse(core.follow_default())
+        self.assertTrue(core.make_default(False))  # already off: still a wish to remember
+        self.assertEqual((fake.cmds("wpctl"), core.load_state()["output"]), ([], None))
+        self.assertTrue(core.make_default(True))
+        self.assertTrue(core.follow_default("hdmi_out"))
+
+
+class Bypass(unittest.TestCase):
+    def test_names_apps_that_play_past_fxsound(self):
+        def node(i, **p):
+            return {"id": i, "type": "PipeWire:Interface:Node", "info": {"props": {k.replace("_", "."): v for k, v in p.items()}}}
+        def link(a, b):
+            return {"id": a * 100 + b, "type": "PipeWire:Interface:Link", "info": {"output-node-id": a, "input-node-id": b}}
+        out = "Stream/Output/Audio"
+        dump = [node(1, node_name=core.SINK, media_class="Audio/Sink"), node(2, node_name="hw", media_class="Audio/Sink"),
+                node(3, node_name=core.OUTPUT, media_class=out, **{"node_link-group": "g"}),
+                node(4, application_name="Firefox", media_class=out), node(5, node_name="mpv", media_class=out),
+                link(3, 2), link(4, 2), link(5, 1)]
+        self.assertEqual(core._bypass(dump), ["Firefox"])
 
 
 if __name__ == "__main__":

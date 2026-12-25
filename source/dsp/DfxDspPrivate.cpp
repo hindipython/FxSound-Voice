@@ -156,18 +156,16 @@ DfxDspPrivate::~DfxDspPrivate()
 
 int DfxDspPrivate::processAudio(short int *si_input_samples, short int *si_output_samples, int i_num_sample_sets, int i_check_for_duplicate_buffers)
 {
-	if (voice_bps_ == 32 && fxvoice_ != nullptr)
-	{
-		processVoice((const float *)si_input_samples, (float *)si_output_samples, i_num_sample_sets);
-		si_input_samples = si_output_samples;
-	}
-
 	// Apply DFX processing here using data and format vars above. Format will always be 32 bit floating point.
 	if (dfxpUniversalModifySamples(dfxp_handle_, si_input_samples, si_output_samples, i_num_sample_sets, i_check_for_duplicate_buffers) != OKAY)
 		return(NOT_OKAY);
 
 	if (voice_bps_ == 32)
 		processPresetFade((float *)si_output_samples, i_num_sample_sets);
+
+	// After the fade: the voice effect delays the sound, and the pop with it
+	if (voice_bps_ == 32 && fxvoice_ != nullptr)
+		processVoice((float *)si_output_samples, i_num_sample_sets);
 
 	return OKAY;
 }
@@ -194,8 +192,8 @@ void DfxDspPrivate::processPresetFade(float *samples, int num_sample_sets)
 	silent_ms_.compare_exchange_strong(silent_ms, (std::max)(0.0f, left_ms));
 }
 
-/* Runs ahead of the engine, so its limiter also holds the lifted speech. No allocation, no locks. */
-void DfxDspPrivate::processVoice(const float *in, float *out, int num_sample_sets)
+/* Runs after the engine: its exciter would distort the lifted words, its limiter would turn everything down for them. No allocation, no locks. */
+void DfxDspPrivate::processVoice(float *samples, int num_sample_sets)
 {
 	const int MAX_FRAMES = 256;
 	float planes[8][MAX_FRAMES];
@@ -210,19 +208,19 @@ void DfxDspPrivate::processVoice(const float *in, float *out, int num_sample_set
 	for (int c = 0; c < voice_nch_; c++)
 		channels[c] = planes[c];
 
-	for (int done = 0; done < num_sample_sets; done += MAX_FRAMES)
+	for (int done = 0; done < num_sample_sets; done += MAX_FRAMES, samples += MAX_FRAMES * voice_nch_)
 	{
 		int frames = (std::min)(MAX_FRAMES, num_sample_sets - done);
 
 		for (int i = 0; i < frames; i++)
 			for (int c = 0; c < voice_nch_; c++)
-				planes[c][i] = *in++;
+				planes[c][i] = samples[i * voice_nch_ + c];
 
 		fxvoice_process(fxvoice_, channels, voice_nch_, frames);
 
 		for (int i = 0; i < frames; i++)
 			for (int c = 0; c < voice_nch_; c++)
-				*out++ = planes[c][i];
+				samples[i * voice_nch_ + c] = planes[c][i];
 	}
 }
 
@@ -350,7 +348,6 @@ void DfxDspPrivate::setEffectValue(DfxDsp::Effect effect, float value)
 	case DfxDsp::Effect::Voice:
 		voice_.value = (realtype)value / (realtype)10.0;
 		voice_amount_ = voice_.value;
-		setEffectValue(DfxDsp::Effect::DynamicBoost, dynamic_boost_.value * 10.0f); // makes room, see below
 		return;
 
 	case DfxDsp::Effect::Front:
@@ -375,10 +372,6 @@ void DfxDspPrivate::setEffectValue(DfxDsp::Effect effect, float value)
 	{
 		dfxpSetButtonValue(dfxp_handle_, button, 0);
 	}
-
-	// The limiter of Dynamic Boost would take the lift of the voice back
-	if (effect == DfxDsp::Effect::DynamicBoost)
-		value *= 1.0f - 0.5f * voice_.value;
 
 	dfxpSetKnobValue(dfxp_handle_, knob, (realtype)value / (realtype)10.0, false);
 }

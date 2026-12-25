@@ -251,7 +251,7 @@ int main(int argc, char **argv)
 	dsp.eqOn(false);
 	dsp.powerOn(true);
 
-	// The engine alone is not transparent (36 frames of delay, gain 0.966), so compare with the same engine fed by a separate fxvoice.
+	// The engine alone is not transparent (36 frames of delay, gain 0.966), so compare with a separate fxvoice fed by the same engine.
 	// Rates and channel counts change on the fly; the 88200 Hz buffer in between restarts the engine and the mixer.
 	const struct { int nch, rate; } formats[] = { { 2, 48000 }, { 6, 48000 }, { 8, 48000 }, { 2, 44100 }, { 2, 96000 }, { 2, 192000 }, { 4, 48000 }, { 2, 48000 } };
 	for (auto &f : formats)
@@ -262,7 +262,7 @@ int main(int argc, char **argv)
 		run(dsp, makeSignal(2, 88200, 480), 2, 88200, 480);
 		Buffer neutral = run(dsp, in, f.nch, f.rate, 256);
 		run(dsp, makeSignal(2, 88200, 480), 2, 88200, 480);
-		Buffer expected = run(dsp, runVoiceOnly(in, f.nch, f.rate, 256, 0.7f, -6.0f, -12.0f), f.nch, f.rate, 256);
+		Buffer expected = runVoiceOnly(run(dsp, in, f.nch, f.rate, 256), f.nch, f.rate, 256, 0.7f, -6.0f, -12.0f);
 
 		setMix(dsp, 7.0f, -6.0f, -12.0f);
 		run(dsp, makeSignal(2, 88200, 480), 2, 88200, 480);

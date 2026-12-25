@@ -181,6 +181,40 @@ static void test_voice_controls(void)
 	CHECK(e[1] > 2 * e[0] && e[3] < 0.99 * e[2] && e[4] < 0.2 * e[2], "voice/front/back controls");
 }
 
+/* The words are lifted last: the exciter must not distort them more than without the lift, Dynamic Boost must not turn the rest down for them.
+ * Two loud tones in the center are the words, a faint tone in the sides is the rest. */
+static void test_voice_is_last(void)
+{
+	enum { N = 48000, T = 3 };
+	static const double hz[T] = { 3000, 3410, 9000 };
+	static float il[2 * N], ir[2 * N], ol[2 * N], orr[2 * N];
+	double rest[2], dist[2];
+	for (int i = 0; i < 2 * N; i++) {
+		const float m = 0.07f * (float)(sin(2 * M_PI * hz[0] * i / N) + sin(2 * M_PI * hz[1] * i / N)), s = 0.001f * (float)sin(2 * M_PI * hz[2] * i / N);
+		il[i] = m + s, ir[i] = m - s;
+	}
+	for (int t = 0; t < 2; t++) {
+		double a[T][2] = { { 0 } }, all = 0, tones;
+		fxdsp *d = fxdsp_new(48000);
+		fxdsp_set_effect(d, FXDSP_FIDELITY, 0.9f), fxdsp_set_effect(d, FXDSP_DYNBOOST, 0.27f), fxdsp_set_effect(d, FXDSP_VOICE, (float)t);
+		run(d, il, ir, ol, orr, 2 * N, 480);
+		fxdsp_free(d);
+		for (int i = N; i < 2 * N; i++) {
+			const double m = 0.5 * (ol[i] + orr[i]), s = 0.5 * (ol[i] - orr[i]);
+			all += 2 * m * m / N;
+			for (int k = 0; k < T; k++) {
+				a[k][0] += 2 * (k < 2 ? m : s) * sin(2 * M_PI * hz[k] * i / N) / N;
+				a[k][1] += 2 * (k < 2 ? m : s) * cos(2 * M_PI * hz[k] * i / N) / N;
+			}
+		}
+		tones = a[0][0] * a[0][0] + a[0][1] * a[0][1] + a[1][0] * a[1][0] + a[1][1] * a[1][1];
+		dist[t] = 100 * sqrt(fmax(0, all - tones) / tones);
+		rest[t] = 10 * log10(a[2][0] * a[2][0] + a[2][1] * a[2][1]);
+	}
+	printf("voice 0 and 1: two tones distorted %.1f%% and %.1f%%, the rest %+.2f dB\n", dist[0], dist[1], rest[1] - rest[0]);
+	CHECK(dist[1] < dist[0] + 2 && fabs(rest[1] - rest[0] + 2) < 0.1, "something after the voice effect reacts to the lift");
+}
+
 /* A setting changed under a playing 1 kHz tone must not jump: for a clean sine x[i+1] - 2cos(w)x[i] + x[i-1] is 0. */
 static void test_no_clicks(void)
 {
@@ -206,7 +240,7 @@ static void test_no_clicks(void)
 		else if (t == 3)
 			fxdsp_set_eq_freq(d, 4, 900);
 		else
-			fxdsp_set_effect(d, t - 4, 1);
+			fxdsp_set_effect(d, t - 4, t - 4 == FXDSP_DYNBOOST ? 0.5f : 1); /* a jump of 40 dB is a bang, however smooth */
 		run(d, il + N, ir + N, ol + N, orr + N, N, B);
 		fxdsp_free(d);
 		double m = 0;
@@ -234,6 +268,7 @@ int main(void)
 	      "default eq freq");
 
 	test_voice_controls();
+	test_voice_is_last();
 	test_no_clicks();
 	test_rate(44100);
 	test_rate(48000);

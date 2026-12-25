@@ -155,7 +155,7 @@ bool FxModel::isPresetNameValid(const String& preset_name)
 {
     for (auto preset : presets_)
     {
-        if (preset.name.equalsIgnoreCase(preset_name))
+        if (preset.name.equalsIgnoreCase(preset_name) || preset.label().equalsIgnoreCase(preset_name))
         {
             return false;
         }

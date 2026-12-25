@@ -42,7 +42,8 @@ def default_state():
     """State of the DEFAULT_PRESET file (source tree or installed copy); neutral if it is missing."""
     st = {"power": True, "effects": {e: 0.0 for e in EFFECTS}, "levels": dict.fromkeys(LEVELS, 0.0),
           "eq": [{"freq": f, "gain": 0.0} for f in DEFAULT_EQ_FREQS],
-          "preset": None, "output": None, "prev_default": None, "lang": None}
+          "preset": None, "output": None, "prev_default": None, "lang": None,
+          "default": True}  # the user wants FxSound to be the default sink, see follow_default
     for d in _preset_dirs()[::3]:  # <app>/presets, ~/.local/share/fxsound/presets
         p = load_preset(d / (DEFAULT_PRESET + ".fac"))
         if p:
@@ -61,8 +62,9 @@ def _merge(state, raw):
     """Copy valid fields of raw into state; anything missing or malformed keeps state's value."""
     if not isinstance(raw, dict):
         return state
-    if isinstance(raw.get("power"), bool):
-        state["power"] = raw["power"]
+    for k in ("power", "default"):
+        if isinstance(raw.get(k), bool):
+            state[k] = raw[k]
     eff = raw.get("effects")
     if isinstance(eff, dict):
         # A file saved before voice/front/back existed must sound as it did: neutral, not the default preset.
@@ -128,7 +130,7 @@ def edit_state():
 def _run(*cmd, timeout=2):
     """Return combined output, or None if the command failed or timed out."""
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout)
     except (OSError, subprocess.SubprocessError):
         return None
     return None if r.returncode else r.stdout + r.stderr
@@ -137,7 +139,7 @@ def _run(*cmd, timeout=2):
 def _dump():
     out = _run("pw-dump")
     try:
-        return json.loads(out) if out else []
+        return json.JSONDecoder().raw_decode(out)[0] if out else []  # log lines from stderr may follow the JSON
     except ValueError:
         return []
 
@@ -152,11 +154,11 @@ def _node_id(dump, name):
     return next((i for i, p in _nodes(dump) if p.get("node.name") == name), None)
 
 
-def _default_sink(dump):
+def _default_sink(dump, key="default.audio.sink"):
     for o in dump:
         if o.get("type") == "PipeWire:Interface:Metadata" and (o.get("props") or {}).get("metadata.name") == "default":
             for m in o.get("metadata") or []:
-                if m.get("subject") == 0 and m.get("key") == "default.audio.sink":
+                if m.get("subject") == 0 and m.get("key") == key:
                     v = m.get("value")
                     return v.get("name") if isinstance(v, dict) else None
     return None
@@ -182,12 +184,22 @@ def _looped(dump):
     return False
 
 
+def _bypass(dump):
+    """Apps that play straight to a device, e.g. pinned to it in pavucontrol: no slider changes their sound."""
+    nodes = dict(_nodes(dump))
+    links = [(nodes.get(i.get("output-node-id"), {}), nodes.get(i.get("input-node-id"), {})) for i in
+             (o.get("info") or {} for o in dump if o.get("type") == "PipeWire:Interface:Link")]
+    return sorted({a.get("application.name") or a.get("node.name") or "?" for a, b in links
+                   if a.get("media.class") == "Stream/Output/Audio" and "node.link-group" not in a  # not a filter-chain, ours included
+                   and b.get("media.class") == "Audio/Sink" and b.get("node.name") != SINK})
+
+
 def status():
     dump = _dump()
     sid = _node_id(dump, SINK)
     return {"running": sid is not None, "node_id": sid,
             "default_sink_is_fx": sid is not None and _default_sink(dump) == SINK,
-            "loop": _looped(dump), "outputs": outputs(dump)}
+            "loop": _looped(dump), "bypass": _bypass(dump), "outputs": outputs(dump)}
 
 
 def _set(pairs):
@@ -217,8 +229,10 @@ def outputs(dump=None):
 
 
 def set_output(node_name):
-    oid = _node_id(_dump(), OUTPUT)
-    if oid is None:
+    dump = _dump()
+    oid = _node_id(dump, OUTPUT)
+    # No "default" metadata until WirePlumber is up: pw-metadata would then do nothing and still exit 0.
+    if oid is None or not any((o.get("props") or {}).get("metadata.name") == "default" for o in dump):
         return False
     if node_name is None:
         _run("pw-metadata", "-d", str(oid), "target.node")  # legacy key; EasyEffects writes both
@@ -226,24 +240,47 @@ def set_output(node_name):
     return _run("pw-metadata", str(oid), "target.object", node_name) is not None
 
 
+def _take_default(st, dump, cur):
+    sid = _node_id(dump, SINK)
+    if sid is None:
+        return False
+    if cur and cur != SINK:
+        st["prev_default"] = cur
+    return _run("wpctl", "set-default", str(sid)) is not None
+
+
 def make_default(on):
-    dump = _dump()
-    cur = _default_sink(dump)
-    if on:
-        sid = _node_id(dump, SINK)
-        if sid is None:
+    with edit_state() as st:  # held to the end: follow_default in the app must not run in between
+        st["default"] = on
+        dump = _dump()
+        cur = _default_sink(dump)
+        if on:
+            return _take_default(st, dump, cur)
+        if cur != SINK:
+            return True
+        prev = st["prev_default"]
+        sinks = [n for n, _ in outputs()]
+        target = prev if prev in sinks else (sinks[0] if sinks else None)
+        tid = _node_id(dump, target) if target else None
+        return tid is not None and _run("wpctl", "set-default", str(tid)) is not None
+
+
+def follow_default(pick=None):
+    """The user chose the sink `pick` in the system settings (None: look the choice up). It made FxSound a bystander,
+    so play to that device and become the default again, unless the user switched "default" off."""
+    if pick == SINK:
+        return False
+    with edit_state() as st:
+        dump = _dump()
+        # Not default.audio.sink: that one also falls back to the speakers when our service restarts.
+        pick = pick or _default_sink(dump, "default.configured.audio.sink")
+        if not st["default"] or _node_id(dump, SINK) is None or pick == SINK:
             return False
-        if cur and cur != SINK:
-            with edit_state() as st:
-                st["prev_default"] = cur
-        return _run("wpctl", "set-default", str(sid)) is not None
-    if cur != SINK:
-        return True
-    prev = load_state()["prev_default"]
-    sinks = [n for n, _ in outputs()]
-    target = prev if prev in sinks else (sinks[0] if sinks else None)
-    tid = _node_id(dump, target) if target else None
-    return tid is not None and _run("wpctl", "set-default", str(tid)) is not None
+        if pick:
+            if pick not in dict(outputs(dump)) or not set_output(pick):
+                return False
+            st["output"] = pick
+        return _take_default(st, dump, pick or _default_sink(dump))
 
 
 # ---------- .fac presets ----------
@@ -336,7 +373,7 @@ def delete_preset(path):
 def list_presets():
     found = {}
     for d in _preset_dirs():  # later dirs (user presets) override earlier ones with the same name
-        for f in sorted(d.glob("*.fac"), key=lambda f: (f.stem.isdigit() and int(f.stem), f.stem)) if d.is_dir() else []:
+        for f in sorted(d.glob("*.fac"), key=lambda f: (f.stem.isdecimal() and int(f.stem), f.stem)) if d.is_dir() else []:
             p = load_preset(f)
             if p:
                 found[p["preset"] or f.stem] = str(f)

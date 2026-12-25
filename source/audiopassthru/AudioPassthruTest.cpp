@@ -357,6 +357,38 @@ int main()
 	RegCloseKey(key);
 	RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\DFX");
 
+	// Only the default playback device counts: another microphone or call device must not change what FxSound takes for it.
+	setup(DEVICE_STATE_ACTIVE, DFX);
+	reinit();
+	h.DeviceEvents.OnDefaultDeviceChanged(eCapture, eMultimedia, L"{mic}");
+	int after_mic = h.defaultDeviceNum;
+	h.DeviceEvents.OnDefaultDeviceChanged(eRender, eCommunications, SPEAKERS);
+	printf("default device %d, after another microphone %d, after another call device %d\n", h.dfxDeviceNum, after_mic, h.defaultDeviceNum);
+	CHECK(after_mic == h.dfxDeviceNum && h.defaultDeviceNum == h.dfxDeviceNum);
+	h.DeviceEvents.OnDefaultDeviceChanged(eRender, eMultimedia, SPEAKERS);
+	CHECK(h.defaultDeviceNum == 0);
+
+	// A new mono device is not used, and FxSound must not be taken for the new device instead: it would play into itself.
+	setup(DEVICE_STATE_ACTIVE, DFX);
+	devs.insert(devs.begin() + 2, { { L"{a}", L"A" }, { L"{b}", L"B" } });
+	reinit();
+	devs.erase(devs.begin() + 2, devs.begin() + 4);
+	default_id = DFX; reinit(); reinit();
+	devs.insert(devs.begin() + 2, { L"{mono}", L"Mono", DEVICE_STATE_ACTIVE, 48000, 1 });
+	status = reinit();
+	printf("new mono device: status %d, playback %d, FxSound %d\n", status, h.playbackDeviceNum, h.dfxDeviceNum);
+	CHECK(status == 0 && h.playbackDeviceNum >= 0 && h.playbackDeviceNum < 2);
+
+	// The headphones were swapped for others at once (dock, sleep). The next new device is the one to use, not those.
+	setup(DEVICE_STATE_ACTIVE, DFX);
+	reinit(); reinit();
+	devs[1] = { L"{hp2}", L"Other headphones" };
+	reinit(); reinit();
+	devs.push_back({ L"{new}", L"New" });
+	reinit();
+	printf("new device after a swap: playback %d (3 = the new one)\n", h.playbackDeviceNum);
+	CHECK(h.playbackDeviceNum == 3);
+
 	// More devices than there is room for.
 	setup(DEVICE_STATE_ACTIVE, DFX);
 	for (int i = 0; i < 80; i++) { devs.push_back({ L"{x" + std::to_wstring(i) + L"}", L"X" }); }

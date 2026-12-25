@@ -121,7 +121,7 @@ private:
 	int getStateInfoFromVals(PT_HANDLE *hp_vals, bool b_include_eq = true);
 	int getGraphicEqInfoFromVals(PT_HANDLE *hp_vals);
 	int createValsFromStateInfo(wchar_t *preset_name, PT_HANDLE **hpp_vals);
-	void processVoice(const float *in, float *out, int num_sample_sets);
+	void processVoice(float *samples, int num_sample_sets);
 	void processPresetFade(float *samples, int num_sample_sets);
 
 	// DfxDspPrivate.cpp

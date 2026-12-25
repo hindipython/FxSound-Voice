@@ -108,7 +108,7 @@ void FxPresetNameEditor::textEditorTextChanged(TextEditor& textEditor)
 		auto& model = FxModel::getModel();
 		for (auto i = 0; i < model.getPresetCount(); i++)
 		{
-			if (model.getPreset(i).name.equalsIgnoreCase(preset_name_))
+			if (model.getPreset(i).name.equalsIgnoreCase(preset_name_) || model.getPreset(i).label().equalsIgnoreCase(preset_name_))
 			{
 				preset_status_ = Status::Invalid;
 				break;

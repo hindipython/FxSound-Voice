@@ -14,7 +14,9 @@ void fxvoice_free(fxvoice *v);
 /* Everything below is real-time safe: no alloc, no locks, no I/O. */
 
 /* Speech against the rest: 0 = off, 1 = strongest. Clamped; NaN ignored.
- * At 1: the speech band of the center (120 Hz .. 9 kHz) +10 dB, everything else -6 dB. The levels are fixed, whatever plays. */
+ * At 1: the speech band of the center (120 Hz .. 12 kHz) +20 dB (17 dB below 1.2 kHz), everything else -2 dB.
+ * Only the lift itself gives way when the sum would pass 0 dBFS, so run this last:
+ * an exciter after it distorts the lifted words, a limiter after it turns everything down for them. */
 void fxvoice_set_amount(fxvoice *v, float amount);
 /* Level of non-speech sounds, -24..12 dB, 0 = unchanged. Clamped; NaN ignored.
  * front: stereo = the center outside of the speech band; 5.1/7.1 = FL FR.

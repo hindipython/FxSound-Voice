@@ -87,7 +87,8 @@ void play32_no_filt(realtype *xv, realtype *yv, realtype in, realtype *in_bs);
 #define PLY_AMBIENCE_DECAY_MAX_SCALE (realtype)1.0
 
 /* Scales the maximum boost of the Optimzer component */
-#define PLY_OPTIMIZER_BOOST_MAX_SCALE    (realtype)0.55 /* 7.8 dB; was 0.7 (11.6 dB): a constant boost must leave only the peaks to the limiter */
+/* knob 0..1 to gain: 40 * knob^2 dB, so +10 dB in the middle and +40 dB at 1. */
+#define PLY_OPTIMIZER_BOOST(knob)    ((realtype)pow(10.0, 2.0 * (knob) * (knob)))
 
 /* Scales the maximum wideness of the Widener component */
 #define PLY_WIDENER_BOOST_MAX_SCALE    (realtype)0.7

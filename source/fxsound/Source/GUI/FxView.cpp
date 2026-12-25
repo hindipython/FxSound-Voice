@@ -182,7 +182,7 @@ void FxView::modelChanged(FxModel::Event model_event)
 				preset_list_.addSeparator();
 			}
 
-			auto name = preset.modified ? preset.name + L" *" : preset.name;
+			auto name = preset.modified ? preset.label() + L" *" : preset.label();
 			preset_list_.addItem(name, i+1);
 		}
 
@@ -204,18 +204,18 @@ void FxView::modelChanged(FxModel::Event model_event)
 
 		if (model.isPresetModified(selected))
 		{
-			preset_list_.changeItemText(selected + 1, preset.name + L" *");
+			preset_list_.changeItemText(selected + 1, preset.label() + L" *");
 			if (!preset_list_.isPopupActive())
 			{
-				preset_list_.setText(preset.name + L" *", NotificationType::dontSendNotification);
+				preset_list_.setText(preset.label() + L" *", NotificationType::dontSendNotification);
 			}
 		}
 		else
 		{
-			preset_list_.changeItemText(selected + 1, preset.name);
+			preset_list_.changeItemText(selected + 1, preset.label());
 			if (!preset_list_.isPopupActive())
 			{
-				preset_list_.setText(preset.name, NotificationType::dontSendNotification);
+				preset_list_.setText(preset.label(), NotificationType::dontSendNotification);
 			}
 		}
 		

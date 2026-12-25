@@ -109,6 +109,10 @@ HRESULT STDMETHODCALLTYPE CsndDevicesMMNotificationClient::OnDefaultDeviceChange
   if (pwstrDeviceId == NULL)
 	  return(S_OK);
 
+  // Microphones and call devices report here too, defaultDeviceNum is only about the playback device.
+  if (flow != eRender || role != eMultimedia)
+	  return(S_OK);
+
   SLOUT_FIRST_LINE(L"CsndDevicesMMNotificationClient::OnDefaultDeviceChanged() enters");
 
   if( (flow == eRender) && (role == eMultimedia) && (cast_handle->ignoreDeviceCallbacks == FALSE) )
